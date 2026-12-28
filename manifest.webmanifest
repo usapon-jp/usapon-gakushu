@@ -1,0 +1,23 @@
+{
+  "name": "うさぽん学習アプリ",
+  "short_name": "うさぽん学習",
+  "lang": "ja",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#f9f0f4",
+  "background_color": "#f9f0f4",
+  "icons": [
+    {
+      "src": "assets/gakushu-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/gakushu-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
