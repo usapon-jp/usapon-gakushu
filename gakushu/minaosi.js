@@ -116,12 +116,6 @@ window.minaosi = (() => {
     const back = form.back; if (!put(load().filter(y => y.id !== x.id))) return; dropPhotos([x.qPhoto, x.aPhoto].filter(Boolean)); form = null; back();
   }
   // ── 時計に聞いたこと（N＝答えた言葉、U＝答えられなかった質問）。同じものは1回だけ。消したものは、もう入れない ──
-  const qaSubject = text => {
-    const m = /^\[(歴史|地理|公民|理科|国語|数学|英語|学習)\]\s*(.*)$/.exec(text);
-    if (!m) return { subject: "そのほか", q: text };
-    const map = { 歴史: "社会", 地理: "社会", 公民: "社会", 理科: "理科", 国語: "国語", 数学: "算数・数学", 英語: "英語", 学習: "そのほか" };
-    return { subject: map[m[1]] || "そのほか", q: m[2] || text };
-  };
   function fromWatch(text) {
     if (!text.startsWith("GR1\n")) throw new Error("時計の返事を読めません");
     let seen = []; try { const v = JSON.parse(localStorage.getItem(SEEN)); if (Array.isArray(v)) seen = v; } catch {}
@@ -129,16 +123,8 @@ window.minaosi = (() => {
     for (const line of text.split("\n")) {
       const f = line.split("\t"), key = f[0] === "N" ? `N${f[2]}` : `U${f[1]}`;
       if (!(f[0] === "N" && f.length === 4 && f[1] && f[2]) && !(f[0] === "U" && f.length === 2 && f[1].trim()) || line.length > 500 || known.has(key)) continue;
-      known.add(key);
-      if (f[0] === "U") {
-        items.push({ id: uid(), at: Date.now(), ok: 0, tokei: 1, subject: "そのほか", q: f[1], a: "" });
-      } else if (f[3] === "2") {
-        const qa = qaSubject(f[1]);
-        items.push({ id: uid(), at: Date.now(), ok: 0, tokei: 1, subject: qa.subject, q: qa.q, a: f[2] });
-      } else {
-        const english = f[3] === "1";
-        items.push({ id: uid(), at: Date.now(), ok: 0, tokei: 1, subject: english ? "英語" : "国語", q: english ? `「${f[1]}」を英語で？` : f[1] === f[2] ? `「${f[1]}」を書いてみよう` : `「${f[1]}」を漢字で？`, a: f[2] });
-      }
+      known.add(key); const english = f[3] === "1";
+      items.push({ id: uid(), at: Date.now(), ok: 0, tokei: 1, ...(f[0] === "U" ? { subject: "そのほか", q: f[1], a: "" } : { subject: english ? "英語" : "国語", q: english ? `「${f[1]}」を英語で？` : f[1] === f[2] ? `「${f[1]}」を書いてみよう` : `「${f[1]}」を漢字で？`, a: f[2] }) });
     }
     const n = items.length - before; if (!n || !put(items)) return 0;
     try { localStorage.setItem(SEEN, JSON.stringify([...known].slice(-3000))); } catch {}
