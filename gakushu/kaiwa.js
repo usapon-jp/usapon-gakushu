@@ -53,7 +53,7 @@ window.openKaiwa = function (add, home, review) {
       list.scrollTop = 0;
       expire();
     } catch (e) {
-      if (e === 401) list.innerHTML = `<form data-pair><p>Macで 127.0.0.1:8080/app/ を開き、「見直し」→「会話ノート」で連携コードを表示してね。</p><input aria-label="連携コード" inputmode="numeric" required pattern="[0-9]{6}" maxlength="6" placeholder="6桁のコード"><button class="primary">つなぐ</button></form>`;
+      if (e === 401) list.innerHTML = `<form data-pair><p>Macで「連携コードを表示」を押して、出てきた6桁をここに入れてね。</p><input aria-label="連携コード" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6" placeholder="6桁のコード"><button class="primary">つなぐ</button></form>`;
       else list.textContent = "Macにつながりません。少し待って更新してね。";
     } finally { busy = false; }
   }

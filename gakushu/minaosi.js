@@ -218,5 +218,12 @@ window.minaosi = (() => {
     else if (what === "add") editor(); else if (what === "edit") editor(b.dataset.id); else if (what === "drop") drop();
     else if (what === "unphoto") { form[b.dataset.part] = {}; photoPart(b.dataset.part); }
   }, true);
+  // Open above first-run and login dialogs without changing the user's setup.
+  if (location.pathname === "/app/" && new URLSearchParams(location.search).get("kaiwa") === "1") {
+    window.addEventListener("load", () => {
+      open();
+      window.openKaiwa(addNote, home, () => start(BOX));
+    }, {once:true});
+  }
   return { openButton, items: load, fromWatch, importDrills };
 })();

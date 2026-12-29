@@ -26,6 +26,23 @@ with tempfile.TemporaryDirectory() as tmp:
     const p=await browser.newPage({viewport:{width:820,height:1080},hasTouch:true});
     p.setDefaultTimeout(4000);
     const errors=[];p.on('pageerror',e=>errors.push(e.message));
+    const direct='http://127.0.0.1:'+port+'/app/?kaiwa=1';
+    await p.goto(direct);
+    await p.click('[data-code]');
+    const code = (await p.textContent('[data-code]')).slice(0,6);
+    A.match(code,/^[0-9]{6}$/);
+    const phone=await browser.newPage({viewport:{width:375,height:667},hasTouch:true});
+    phone.setDefaultTimeout(4000);
+    await phone.route('**/notebook', async route => {
+      if (route.request().postDataJSON().op === 'list') return route.fulfill({status:401,json:{}});
+      return route.continue();
+    });
+    await phone.goto(direct);
+    await phone.fill('[data-pair] input',code);
+    await phone.unroute('**/notebook');
+    await phone.click('[data-pair] button');
+    await phone.locator('.grip').first().waitFor();
+    await phone.close();
     await p.goto('http://127.0.0.1:'+port+'/app/');
     await p.evaluate(()=>{const d=initial();Object.assign(d.settings,{introduced:true,name:'テスト',mascot:'しろ'});localStorage.setItem('mikke.prototype.v1',JSON.stringify(d))});
     await p.reload();
