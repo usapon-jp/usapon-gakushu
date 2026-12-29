@@ -77,7 +77,10 @@ window.gakushuHikkoshi = (() => {
     return { records: next.records.length, points: points(next), missed: [...new Set(missed)] };
   }
   async function saveFile() {
-    const file = await roomMigration.exportFile();
+    const data = JSON.parse(await (await roomMigration.exportFile()).text());
+    delete data.profile; data.gakushu = { [STATE]: JSON.stringify(merge(null, parse(localStorage.getItem(STATE)))) };
+    for (const k of PLAIN) { const v = localStorage.getItem(k); if (v !== null) data.gakushu[k] = v; }
+    const file = new File([JSON.stringify(data)], "usapon-gakushu-hikkoshi.txt", { type: "text/plain" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(file); link.download = "usapon-gakushu-hikkoshi.txt";
     if (navigator.canShare?.({ files: [file] })) {
@@ -87,12 +90,16 @@ window.gakushuHikkoshi = (() => {
   }
   async function readFile(file) {
     if (done()) throw Error("もう引き継いであるよ。");
-    const before = localStorage.getItem(STATE), missed = await roomMigration.restore(await file.text());
-    const now = parse(localStorage.getItem(STATE));
-    try { localStorage.setItem(STATE, JSON.stringify(merge(parse(before), now))); localStorage.setItem(DONE, JSON.stringify({ at: Date.now(), records: now.records.length, points: points(now) })); }
+    const raw = await file.text(), all = parse(raw);
+    if (!all) throw Error("このファイルではないみたい。「usapon-gakushu-hikkoshi」をえらんでね。");
+    const extra = obj(all.gakushu) ? all.gakushu : {}, whole = parse(extra[STATE]);
+    const before = localStorage.getItem(STATE), missed = await roomMigration.restore(raw);
+    // 前の形のファイル（gakushu の欄がない）なら、本体が読みこんだ分だけを使う
+    const now = whole?.settings?.introduced && Array.isArray(whole.records) ? whole : parse(localStorage.getItem(STATE)), next = merge(parse(before), now);
+    try { localStorage.setItem(STATE, JSON.stringify(next)); for (const k of PLAIN) if (typeof extra[k] === "string") localStorage.setItem(k, extra[k]); localStorage.setItem(DONE, JSON.stringify({ at: Date.now(), records: now.records.length, points: points(now) })); }
     catch { throw Error("空きが足りなくて、最後まで写せなかったよ。"); }
     gakushuHokan.freeze();
-    return { records: now.records.length, points: points(now), missed };
+    return { records: next.records.length, points: points(next), missed };
   }
 
   /* ---------- 画面 ---------- */
@@ -109,12 +116,14 @@ window.gakushuHikkoshi = (() => {
     box.addEventListener("close", () => box.remove());
     document.body.append(box); box.showModal();
   }
+  const HOW = "うさぽんルームの左上のリボン →「学習アプリへ引き継ぐ」で作ったファイルを、えらんでね。";
+  const introMarkup = () => done() ? "" : `<div class="hikkoshi-intro"><label class="plain">うさぽんルームから引き継ぐ<input type="file" accept=".txt,text/plain" data-hikkoshi-file></label><p class="hint">${HOW}</p><p role="status" class="hint" data-hikkoshi-status></p></div>`;
   function settingsMarkup() {
     const d = done();
     return `<details class="routine-option"><summary>うさぽんルームからの引き継ぎ</summary>${d
       ? `<p class="hint">引き継ぎずみ（きろく ${Number(d.records) || 0}こ、コイン ${Number(d.points) || 0} pt）</p>`
       : `${motoState() ? '<button type="button" class="plain" data-hikkoshi="ask">このブラウザのうさぽんルームから引き継ぐ</button>' : ""}
-        <label class="plain">引っ越しファイルから引き継ぐ<input type="file" accept=".txt,text/plain" data-hikkoshi-file></label>`}
+        <label class="plain">引っ越しファイルから引き継ぐ<input type="file" accept=".txt,text/plain" data-hikkoshi-file></label><p class="hint">${HOW}</p>`}
       <button type="button" class="plain" data-hikkoshi="file">引っ越しファイルを作る</button><p role="status" class="hint" data-hikkoshi-status></p></details>`;
   }
   async function run(from, job) {
@@ -141,5 +150,5 @@ window.gakushuHikkoshi = (() => {
   // 引き継ぎがすんだ箱を Esc などで閉じても、古い画面のまま使い続けないように
   document.addEventListener("close", event => { if (event.target.querySelector?.('[data-hikkoshi="reload"]')) location.reload(); }, true);
   const start = () => { if (!done() && motoState() && localStorage.getItem(LATER) === null) ask(); };
-  return { start, settingsMarkup, copy, merge };
+  return { start, settingsMarkup, introMarkup, copy, merge };
 })();

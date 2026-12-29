@@ -4372,7 +4372,7 @@ function nameSettings(step = "settings") {
     editor.innerHTML = `<h2 id="editor-title">はじめまして</h2>
       <p class="name-intro">私に名前をつけてね。</p>
       <form data-form="names" data-step="mascot">${mascotInput}
-      <button type="submit" class="primary">次へ</button></form>`;
+      <button type="submit" class="primary">次へ</button></form>${gakushuHikkoshi.introMarkup()}`;
   } else if (step === "owner") {
     editor.innerHTML = `<h2 id="editor-title">あなたのお名前を教えてね</h2>
       <form data-form="names" data-step="owner">${ownerInput}
