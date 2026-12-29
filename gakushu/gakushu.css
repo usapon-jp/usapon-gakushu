@@ -1,19 +1,280 @@
-.kimeta ul { list-style: none; margin: 0 0 10px; padding: 0; }
-.kimeta-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
-.kimeta-check { flex: none; width: 44px; height: 44px; padding: 8px; border-radius: 50%; border: 2px solid var(--edge); background: var(--paper); color: #fff; }
-.is-done .kimeta-check { background: var(--mark); border-color: var(--mark); }
+/* ── スタディプランナー 教科カラーパレット（全テーマでかわいく見やすいパステル） ── */
+:root {
+  --sp-kokugo-bg: #fdf0f3; --sp-kokugo-bar: #e07b91; --sp-kokugo-ink: #8c374c;
+  --sp-sugaku-bg: #edf5fc; --sp-sugaku-bar: #5a9bd4; --sp-sugaku-ink: #2b5c8a;
+  --sp-eigo-bg: #f3effb;   --sp-eigo-bar: #9575cd;   --sp-eigo-ink: #51387f;
+  --sp-rika-bg: #ecf7f2;   --sp-rika-bar: #58b38c;   --sp-rika-ink: #2a684d;
+  --sp-shakai-bg: #fcf6e8; --sp-shakai-bar: #d9a043; --sp-shakai-ink: #7f5718;
+  --sp-other-bg: #f6efe8;  --sp-other-bar: #b08d72;  --sp-other-ink: #634835;
+}
+[data-subj="kokugo"] { --sp-bg: var(--sp-kokugo-bg); --sp-bar: var(--sp-kokugo-bar); --sp-ink: var(--sp-kokugo-ink); }
+[data-subj="sugaku"] { --sp-bg: var(--sp-sugaku-bg); --sp-bar: var(--sp-sugaku-bar); --sp-ink: var(--sp-sugaku-ink); }
+[data-subj="eigo"]   { --sp-bg: var(--sp-eigo-bg);   --sp-bar: var(--sp-eigo-bar);   --sp-ink: var(--sp-eigo-ink); }
+[data-subj="rika"]   { --sp-bg: var(--sp-rika-bg);   --sp-bar: var(--sp-rika-bar);   --sp-ink: var(--sp-rika-ink); }
+[data-subj="shakai"] { --sp-bg: var(--sp-shakai-bg); --sp-bar: var(--sp-shakai-bar); --sp-ink: var(--sp-shakai-ink); }
+[data-subj="other"]  { --sp-bg: var(--sp-other-bg);  --sp-bar: var(--sp-other-bar);  --sp-ink: var(--sp-other-ink); }
+
+/* ── ノート風スタディプランナーカード ── */
+.card.sp-planner {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--paper);
+  background-image: radial-gradient(color-mix(in srgb, var(--edge) 55%, transparent) 1px, transparent 1px);
+  background-size: 16px 16px;
+  border: 1.5px solid var(--edge);
+  padding-top: 18px;
+}
+.sp-tape {
+  position: absolute;
+  top: 0; left: 50%;
+  transform: translateX(-50%);
+  width: 92px; height: 10px;
+  border-radius: 0 0 8px 8px;
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--mark) 32%, #fff), color-mix(in srgb, var(--mark) 32%, #fff) 6px, color-mix(in srgb, var(--mark) 18%, #fff) 6px, color-mix(in srgb, var(--mark) 18%, #fff) 12px);
+  opacity: .9;
+}
+.sp-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.sp-date {
+  font-family: var(--rounded-font);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sub);
+  background: var(--wash);
+  padding: 3px 9px;
+  border-radius: 99px;
+}
+.sp-dday {
+  min-height: 30px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  border: 1px dashed var(--edge);
+  background: var(--paper);
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 600;
+}
+.sp-dday.is-set {
+  border-style: solid;
+  border-color: #f0b8c5;
+  background: #fff2f5;
+  color: #a63d58;
+}
+.sp-sync-btn {
+  margin-inline-start: auto;
+  min-height: 30px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--edge);
+  background: var(--paper);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ── 達成度プログレスブロック ── */
+.sp-progress {
+  margin: 6px 0 10px;
+  padding: 9px 11px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--paper) 90%, var(--wash));
+  border: 1px solid var(--line);
+}
+.sp-progress-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sub);
+  margin-bottom: 6px;
+}
+.sp-blocks { display: flex; gap: 5px; }
+.sp-block {
+  flex: 1;
+  height: 10px;
+  border-radius: 99px;
+  background: var(--sp-bg, var(--wash));
+  border: 1px solid color-mix(in srgb, var(--sp-bar, var(--edge)) 35%, transparent);
+  transition: background .25s ease, transform .25s ease;
+}
+.sp-block.is-filled {
+  background: var(--sp-bar, var(--mark));
+  border-color: transparent;
+}
+.sp-complete {
+  margin: 7px 0 0;
+  text-align: center;
+  font-family: var(--rounded-font);
+  font-size: 12px;
+  font-weight: 600;
+  color: #a63d58;
+}
+
+/* ── 目標行（教科カラータグ＋ダイカットシール） ── */
+.kimeta ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.kimeta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 8px 10px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--paper) 94%, var(--sp-bg, transparent));
+  border: 1px solid color-mix(in srgb, var(--sp-bar, var(--line)) 30%, var(--line));
+  border-left: 5px solid var(--sp-bar, var(--edge));
+}
+.kimeta-row.is-done {
+  background: color-mix(in srgb, var(--sp-bg, var(--wash)) 55%, var(--paper));
+}
+.kimeta-check {
+  flex: none;
+  width: 40px; height: 40px;
+  padding: 7px;
+  border-radius: 50%;
+  border: 2px solid var(--sp-bar, var(--edge));
+  background: var(--paper);
+  color: #fff;
+}
+.is-done .kimeta-check { background: var(--sp-bar, var(--mark)); border-color: var(--sp-bar, var(--mark)); }
 .kimeta-check svg { width: 100%; height: 100%; }
-.kimeta-name { flex: 1; min-width: 0; min-height: 44px; text-align: left; background: none; border: 0; padding: 4px 0; color: var(--ink); }
-.kimeta-name strong { display: block; overflow-wrap: anywhere; font-size: 15px; }
-.kimeta-name small { display: block; }
+.kimeta-name { flex: 1; min-width: 0; min-height: 44px; text-align: left; background: none; border: 0; padding: 2px 0; color: var(--ink); }
+.sp-subj-pill {
+  display: inline-block;
+  margin-bottom: 2px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--sp-bg, var(--wash));
+  color: var(--sp-ink, var(--sub));
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.kimeta-name strong { display: block; overflow-wrap: anywhere; font-size: 15px; line-height: 1.35; }
+.kimeta-name small { display: block; color: var(--sub); font-size: 12px; }
 .is-done .kimeta-name strong { color: var(--sub); }
-.kimeta-go { flex: none; }
+.kimeta-go { flex: none; padding-inline: 12px; }
+.sp-empty { padding: 8px 2px; }
+
+@keyframes spPop {
+  0% { transform: scale(.35) rotate(-24deg); opacity: .2; }
+  65% { transform: scale(1.16) rotate(8deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-4deg); opacity: 1; }
+}
+.sp-sticker-btn {
+  flex: none;
+  width: 44px; height: 44px;
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  filter: drop-shadow(0 2px 4px rgb(60 35 20 / .16));
+  transform: rotate(-4deg);
+}
+.sp-sticker-btn.is-just-stuck { animation: spPop .45s cubic-bezier(.22, 1.35, .36, 1) both; }
+.sp-sticker-svg { display: block; width: 100%; height: 100%; }
+.sp-mini-svg { display: inline-block; width: 20px; height: 20px; vertical-align: middle; }
+
+/* ── プランナー下部：シール帳・きぶん・ひとことメモ ── */
+.sp-footer {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--edge);
+  display: grid;
+  gap: 8px;
+}
+.sp-footer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.sp-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 4px 11px;
+  border-radius: 99px;
+  border: 1px solid var(--edge);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.sp-moods { display: inline-flex; gap: 4px; }
+.sp-moods button {
+  min-height: 36px; width: 38px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 17px;
+  line-height: 1;
+}
+.sp-moods button[aria-pressed="true"] {
+  border-color: var(--mark);
+  background: var(--selected);
+  transform: scale(1.08);
+}
+.sp-memo {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 0;
+  border-bottom: 1.5px solid var(--edge);
+  border-radius: 10px 10px 4px 4px;
+  background: color-mix(in srgb, var(--paper) 88%, var(--tint));
+  font-size: 13px;
+  color: var(--ink);
+}
+.sp-memo:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
+
+/* ── きょう / あした セグメント ── */
 .kimeta-days { display: flex; gap: 2px; padding: 3px; border-radius: 18px; background: var(--wash); }
 .kimeta-days button { border: 0; background: none; color: var(--sub); padding: 7px 13px; min-height: 38px; border-radius: 15px; font-size: 13px; }
 .kimeta-days [aria-pressed=true] { background: var(--paper); color: var(--ink); font-weight: 600; }
+
+/* ── 7日間の記録カード ── */
+.sp-week-meta { display: flex; align-items: center; gap: 8px; }
+.sp-st-count {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 8px; border-radius: 99px;
+  background: #fff2f5; border: 1px solid #f4c6d2;
+  color: #a63d58; font-size: 11px; font-weight: 600;
+}
 .kimeta-week ol { list-style: none; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 10px 0 0; padding: 0; text-align: center; }
-.kimeta-week i { display: grid; place-items: center; width: 34px; height: 34px; margin: 4px auto 0; border-radius: 50%; background: var(--wash); font-style: normal; font-weight: 600; }
+.kimeta-week i { display: grid; place-items: center; width: 32px; height: 32px; margin: 4px auto 2px; border-radius: 50%; background: var(--wash); font-style: normal; font-weight: 600; font-size: 13px; }
 .kimeta-week i.is-done { background: var(--mark); color: #fff; }
+.sp-week-st { display: grid; place-items: center; height: 22px; }
+.sp-week-st.is-empty { opacity: 0; }
+
+/* ── エディタ（教科チップ・時間チップ） ── */
+.sp-subj-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.sp-subj-pick label { position: relative; }
+.sp-subj-pick input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; }
+.sp-subj-pick span {
+  display: block;
+  padding: 7px 11px;
+  border-radius: 99px;
+  border: 1.5px solid color-mix(in srgb, var(--sp-bar, var(--line)) 45%, var(--line));
+  background: var(--sp-bg, var(--paper));
+  color: var(--sp-ink, var(--ink));
+  font-size: 13px;
+  font-weight: 500;
+}
+.sp-subj-pick input:checked + span {
+  border-color: var(--sp-bar, var(--mark));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sp-bar, var(--mark)) 28%, transparent);
+  font-weight: 700;
+}
+.sp-subj-pick input:focus-visible + span { outline: 3px solid var(--mark); outline-offset: 2px; }
+
 .kimeta-times { display: flex; flex-wrap: wrap; gap: 8px; }
 .kimeta-times label { position: relative; }
 .kimeta-times input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; }
@@ -23,13 +284,90 @@
 .kimeta-editor .actions { margin-top: 18px; }
 #nav [data-page=timer] { position: relative; }
 .kimeta-badge { position: absolute; top: 3px; left: calc(50% + 8px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #c8506a; color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
-.kimeta-editor input[type=time] { font-size: 18px; min-height: 48px; }
+.kimeta-editor input[type=time], .kimeta-editor input[type=date], .kimeta-editor input[type=text] { font-size: 16px; min-height: 44px; width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); }
 .kimeta-editor label small { display: block; font-weight: 400; }
+.kimeta-editor textarea { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--ink); font: inherit; font-size: 18px; line-height: 1.5; resize: none; }
+.kimeta-editor [hidden] { display: none; }
+
+/* ── シール帳・時計同期ダイアログ ── */
+.sp-dialog {
+  width: min(94vw, 430px);
+  max-height: 88dvh;
+  overflow-y: auto;
+  padding: 18px;
+  border: 1.5px solid var(--edge);
+  border-radius: 24px;
+  background-color: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 14px 40px rgb(40 25 15 / .22);
+}
+.sp-dialog::backdrop { background: rgb(40 25 20 / .35); }
+.sp-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.sp-sheet-head h2 { font-size: 18px; }
+.sp-sheet-sub { font-size: 13px; color: var(--sub); margin: 0 0 12px; }
+.sp-sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  padding: 12px;
+  border-radius: 18px;
+  background-color: #fffafd;
+  background-image: radial-gradient(#f5dbe6 1.5px, transparent 1.5px);
+  background-size: 14px 14px;
+  border: 1px solid #f0dbe4;
+}
+.sp-sticker-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border-radius: 16px;
+  border: 2px solid transparent;
+  background: rgb(255 255 255 / .86);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.sp-sticker-item .sp-sticker-svg { width: 48px; height: 48px; filter: drop-shadow(0 2px 3px rgb(60 35 20 / .14)); }
+.sp-sticker-item.is-picked { border-color: #e07b91; background: #fff3f6; }
+.sp-sticker-item small {
+  position: absolute; top: 6px; right: 8px;
+  padding: 1px 6px; border-radius: 99px;
+  background: #f6dce4; color: #8c374c; font-size: 10px;
+}
+@media (min-width: 390px) { .sp-sticker-grid { grid-template-columns: repeat(3, 1fr); } }
+
+.sp-sync-go { width: 100%; margin-top: 12px; }
+.sp-sync-status { min-height: 20px; margin: 8px 0 4px; font-size: 13px; color: var(--sub); }
+.sp-sync-status.is-ok { color: #2f7a4d; font-weight: 600; }
+.sp-sync-status.is-err { color: #b54035; font-weight: 600; }
+.sp-dict-box {
+  margin-top: 10px;
+  padding: 11px 12px;
+  border-radius: 16px;
+  background: var(--tint);
+  border: 1px solid var(--line);
+}
+.sp-dict-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.sp-dict-head h3 { font-size: 14px; }
+.sp-dict-summary { font-size: 12px; color: var(--sub); margin: 0 0 6px; }
+.sp-dict-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; font-size: 12px; }
+.sp-dict-items li { display: flex; gap: 6px; align-items: baseline; overflow-wrap: anywhere; }
+.sp-dict-tag { flex: none; padding: 1px 6px; border-radius: 99px; background: var(--sp-shakai-bg); color: var(--sp-shakai-ink); font-size: 10px; font-weight: 600; }
+.sp-dict-tag.is-en { background: var(--sp-eigo-bg); color: var(--sp-eigo-ink); }
+.sp-manual { margin-top: 10px; font-size: 12px; color: var(--sub); }
+.sp-manual summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
+.sp-manual textarea { font-size: 12px; font-family: ui-monospace, monospace; margin: 6px 0; }
+
+/* ── 声かけバナー ── */
 #kimeta-call { position: fixed; z-index: 60; left: 12px; right: 12px; bottom: calc(92px + env(safe-area-inset-bottom)); max-width: 460px; margin: 0 auto; padding: 16px; border-radius: 22px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 8px 28px rgb(0 0 0 / .2); }
 #kimeta-call strong { font-size: 16px; overflow-wrap: anywhere; }
 #kimeta-call p { margin: 4px 0 12px; }
 #kimeta-call div { display: flex; flex-wrap: wrap; gap: 8px; }
-/* カレンダー */
+
+/* ── カレンダー ── */
 .topbar .notice-trigger { margin-inline-end: 6px; }
 .topbar .kimeta-calendar-open, .topbar .minaosi-open { flex: none; display: grid; place-items: center; width: 42px; min-height: 42px; margin-inline-end: 6px; padding: 0; border-radius: 50%; border: 1px solid var(--edge); background: var(--paper); color: var(--accent); }
 #kimeta-calendar { box-sizing: border-box; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)); border: 0; border-radius: 0; }
@@ -39,20 +377,26 @@
 .kimeta-next svg { transform: scaleX(-1); }
 .kimeta-week-names { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 6px 0 2px; text-align: center; color: var(--sub); }
 .kimeta-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(64px, 1fr); min-height: 0; overflow-y: auto; border-top: 1px solid var(--line); }
-.kimeta-grid button { display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 0; padding: 2px 1px; border: 1px solid transparent; border-bottom-color: var(--line); border-radius: 0; background: none; color: var(--ink); overflow: hidden; }
+.kimeta-grid button { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 0; padding: 2px 1px; border: 1px solid transparent; border-bottom-color: var(--line); border-radius: 0; background: none; color: var(--ink); overflow: hidden; }
 .kimeta-grid > span { border-bottom: 1px solid var(--line); }
 .kimeta-grid b { align-self: center; flex: none; min-width: 22px; font-size: 13px; font-weight: 500; line-height: 22px; }
 .kimeta-grid [aria-current] b { border-radius: 11px; background: var(--mark); color: #fff; }
 .kimeta-grid [aria-pressed=true] { border-color: var(--mark); border-radius: 10px; background: var(--selected); }
-.kimeta-grid em { flex: none; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; padding: 0 2px; border-radius: 4px; background: var(--wash); font-size: 10px; line-height: 13px; font-style: normal; text-align: left; word-break: break-all; }
-.kimeta-grid [aria-pressed=true] em { background: var(--paper); }
+.kimeta-grid em { flex: none; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; padding: 0 2px; border-radius: 4px; background: var(--sp-bg, var(--wash)); color: var(--sp-ink, var(--ink)); font-size: 10px; line-height: 13px; font-style: normal; text-align: left; word-break: break-all; }
+.kimeta-grid [aria-pressed=true] em { background: var(--sp-bg, var(--paper)); }
 .kimeta-grid em.is-event, .kimeta-grid [aria-pressed=true] em.is-event { background: #f8dfe3; color: #8c2f48; }
-.kimeta-grid em.is-done { color: var(--sub); text-decoration: line-through; }
+.kimeta-grid em.is-done { color: var(--sub); text-decoration: line-through; opacity: .82; }
 .kimeta-grid small { font-size: 10px; line-height: 12px; color: var(--sub); }
+.sp-cal-st { position: absolute; top: 2px; right: 2px; width: 15px; height: 15px; pointer-events: none; }
+.sp-cal-svg { display: block; width: 100%; height: 100%; }
+.sp-cal-memo { margin: 0 0 8px; padding: 6px 10px; border-radius: 12px; background: var(--tint); font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
+.sp-cal-memo span { margin-inline-end: 6px; }
+.sp-line-st { flex: none; display: inline-grid; place-items: center; }
 #kimeta-calendar section { max-height: 38dvh; overflow-y: auto; }
 @media (min-width: 700px) {
   .kimeta-grid em { font-size: 14px; line-height: 19px; padding: 1px 5px; }
   .kimeta-grid b { min-width: 28px; font-size: 16px; line-height: 28px; }
+  .sp-cal-st { width: 20px; height: 20px; top: 3px; right: 4px; }
   #kimeta-calendar { padding-inline: 18px; }
 }
 @media (min-width: 900px) and (orientation: landscape) {
@@ -60,7 +404,6 @@
   .kimeta-month { grid-column: 1 / -1; }
   #kimeta-calendar section { grid-area: 2 / 2 / 4 / 3; max-height: none; margin: 0; border-top: 0; }
 }
-.kimeta-editor textarea { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--ink); font: inherit; font-size: 18px; line-height: 1.5; resize: none; }
 #kimeta-calendar section { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
 #kimeta-calendar h3 { margin: 0 0 6px; font-size: 15px; }
 #kimeta-calendar ul { list-style: none; margin: 0 0 10px; padding: 0; }
@@ -77,9 +420,8 @@
 .kimeta-kind span { display: block; padding: 11px 6px; border-radius: 15px; color: var(--sub); }
 .kimeta-kind input:checked + span { background: var(--paper); color: var(--ink); font-weight: 600; }
 .kimeta-kind input:focus-visible + span { outline: 3px solid var(--mark); }
-.kimeta-editor input[type=date] { font-size: 18px; min-height: 48px; }
-.kimeta-editor [hidden] { display: none; }
-/* まちがい見直し */
+
+/* ── まちがい見直し ── */
 .minaosi-head { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; margin-bottom: 10px; }
 .minaosi-list { list-style: none; display: grid; gap: 8px; margin: 0 0 14px; padding: 0; }
 .minaosi-list button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--wash); color: var(--ink); text-align: left; }
@@ -105,8 +447,10 @@
 .minaosi-area { position: relative; width: fit-content; margin: 12px auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 .minaosi-area img { display: block; max-width: 100%; max-height: 58dvh; pointer-events: none; }
 .minaosi-area div { position: absolute; box-sizing: border-box; border: 3px solid #d9785f; border-radius: 6px; box-shadow: 0 0 0 1px #fff; background: #d9785f22; }
-@media (max-width: 350px) { .topbar .notice-trigger, .topbar .kimeta-calendar-open, .topbar .minaosi-open { width: 38px; margin-inline-end: 4px; } }
+@media (max-width: 350px) {
+  .topbar .notice-trigger, .topbar .kimeta-calendar-open, .topbar .minaosi-open { width: 38px; margin-inline-end: 4px; }
+  .kimeta-row { gap: 6px; padding: 7px 8px; }
+  .kimeta-go { padding-inline: 10px; font-size: 13px; }
+  .sp-sticker-btn { width: 38px; height: 38px; }
+}
 @media (max-width: 400px) { .topbar .brand { font-size: 0; } }
-.hikkoshi-intro { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
-.hikkoshi-intro label { position: relative; display: grid; place-items: center; min-height: 48px; border: 1px dashed var(--edge); border-radius: 14px; }
-.hikkoshi-intro input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
