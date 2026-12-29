@@ -455,3 +455,20 @@
   .sp-sticker-btn { width: 38px; height: 38px; }
 }
 @media (max-width: 400px) { .topbar .brand { font-size: 0; } }
+
+.note-links {display:grid; gap:8px; margin-bottom:10px}
+#kaiwa[open] {display:grid; grid-template-rows:auto minmax(0,1fr) auto; width:min(94vw,620px); height:90dvh; padding:14px; overflow:hidden; background:#fffcf5; color:#49362b; border:0; border-radius:24px}
+#kaiwa .minaosi-head {grid-template-columns:54px 1fr 54px; margin:0}
+#kaiwa h2 {font-size:20px; margin:0}
+#kaiwa section {overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere; padding:4px}
+#kaiwa article {display:flex; gap:8px; padding:12px; margin:10px 0; background:white; border:1px solid #eadfcf; border-radius:18px}
+#kaiwa .turn {flex:1; min-width:0}
+#kaiwa p {font-size:16px; line-height:1.6; margin:6px 0; white-space:pre-wrap}
+#kaiwa .reply {background:#edf6eb; color:#264937; padding:10px; border-radius:14px}
+#kaiwa .plain {font-size:13px; padding:4px; color:#765335; min-height:40px}
+#kaiwa .note-meta {display:flex; align-items:center; justify-content:space-between; font-size:14px}
+#kaiwa input,#kaiwa textarea {width:100%; padding:10px; font-size:16px; margin-bottom:10px}
+#kaiwa .grip {flex:0 0 48px; min-height:56px; align-self:center; color:#97521b; background:#ffedc4; border:0; border-radius:14px; font-size:28px; cursor:grab; touch-action:none; user-select:none; -webkit-touch-callout:none; padding:0}
+#kaiwa .note-box {display:grid; gap:4px; padding:14px 6px; background:#ffefc9; border:2px dashed #c07b32; color:#673805; border-radius:18px; font-size:17px; margin-top:8px}
+#kaiwa .note-box.over {background:#d4f4d3; border-color:#368851}
+#kaiwa .note-ghost {position:fixed; transform:translate(-50%,-115%); pointer-events:none; max-width:60vw; padding:12px; background:#584637; color:white; border-radius:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}

@@ -4,10 +4,10 @@
 // ・別の日に3回「わかった」になったら「おぼえた」へ（いつでも見返せる）
 // 写真はこの端末の保管庫（IndexedDB）だけに置く。iPadでは画像のまま入れると消えることがあるので、バイト列で入れる
 window.minaosi = (() => {
-  const KEY = "minaosi-v1", SUBJECTS = ["国語", "算数・数学", "英語", "理科", "社会", "そのほか"], ENOUGH = 3, SEEN = "minaosi-tokei-v1", WATCH = "時計に聞いたこと";
+  const BOX = "小テストBOX", KEY = "minaosi-v1", SUBJECTS = ["国語", "算数・数学", "英語", "理科", "社会", "そのほか"], ENOUGH = 3, SEEN = "minaosi-tokei-v1", WATCH = "時計に聞いたこと";
   const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v?.items) ? v.items : []; } catch { return []; } };
   const put = items => { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, items })); return true; } catch { byId("announcer").textContent = "保存できませんでした。"; return false; } };
-  const today = () => dateKey(Date.now()), learned = x => (x.ok || 0) >= ENOUGH, within = (x, name) => !name || (name === WATCH ? Boolean(x.tokei) : x.subject === name);
+  const today = () => dateKey(Date.now()), learned = x => (x.ok || 0) >= ENOUGH, within = (x, name) => !name || (name === BOX ? !!x.noteId : name === WATCH ? Boolean(x.tokei) : x.subject === name);
 
   // ── 写真の保管庫 ──
   let opening;
@@ -36,11 +36,15 @@ window.minaosi = (() => {
 
   function home() {
     run = null; const items = load(), left = items.filter(x => !learned(x)), done = items.filter(learned);
-    draw(head("見直し") + (left.length ? `<ul class="minaosi-list">${[WATCH, ...SUBJECTS].map(s => [s, left.filter(x => within(x, s)).length]).filter(([, n]) => n).map(([s, n]) => `<li><button type="button" class="${s === WATCH ? "is-watch" : ""}" data-minaosi="start" data-subject="${s}"><strong>${s}</strong><span>${n}問</span>${icon("play")}</button></li>`).join("")}</ul>` : `<p class="hint">${done.length ? "いまは、たまっている問題がないよ。" : "時計に聞いたことが、ここにたまるよ。間違えた問題も、写真か文字で入れておけるよ。"}</p>`) +
+    const tests = left.filter(x => x.noteId), due = tests.filter(x => x.due <= Date.now()).length;
+    const notebook = location.pathname.startsWith("/app/") ? act("notes", "会話ノート", "secondary", "book") : "";
+    const quiz = tests.length ? act("start", BOX + " " + tests.length + "問" + (due ? "（復習 " + due + "問）" : ""), "primary", "", 'data-subject="小テストBOX"') : "";
+    draw(head("見直し") + '<div class="note-links">' + notebook + quiz + '</div>' + (left.length ? `<ul class="minaosi-list">${[WATCH, ...SUBJECTS].map(s => [s, left.filter(x => within(x, s)).length]).filter(([, n]) => n).map(([s, n]) => `<li><button type="button" class="${s === WATCH ? "is-watch" : ""}" data-minaosi="start" data-subject="${s}"><strong>${s}</strong><span>${n}問</span>${icon("play")}</button></li>`).join("")}</ul>` : `<p class="hint">${done.length ? "いまは、たまっている問題がないよ。" : "時計に聞いたことが、ここにたまるよ。間違えた問題も、写真か文字で入れておけるよ。"}</p>`) +
       `<div class="minaosi-foot">${new Set(left.map(x => x.subject)).size > 1 ? act("start", `ぜんぶ見直す（${left.length}問）`, "secondary", "", 'data-subject=""') : ""}${act("add", "問題を入れる", "primary", "plus")}${done.length ? act("start", `おぼえた ${done.length}問を見返す`, "plain", "", 'data-learned="1"') : ""}</div>`);
   }
   function start(subject, old = false) {
     const list = load().filter(x => learned(x) === old && within(x, subject)).sort((a, b) => (a.last || 0) - (b.last || 0) || a.at - b.at);   // 長く見ていないものから
+    if (subject === BOX) list.sort((a, b) => a.due - b.due);
     if (!list.length) return home();
     run = { name: old ? "おぼえた問題" : subject || "ぜんぶ", subject, old, queue: list.map(x => x.id), total: list.length, open: false }; card();
   }
@@ -48,14 +52,22 @@ window.minaosi = (() => {
     const items = load(); run.queue = run.queue.filter(id => items.some(x => x.id === id));
     if (!run.queue.length) return draw(head(run.name, true) + `<div class="minaosi-end"><h3>${run.total}問、ぜんぶ見直したね！</h3>${act("again", "もう1周", "primary")}${act("home", "ほかの教科", "secondary")}</div>`);
     const x = items.find(x => x.id === run.queue[0]), answer = x.a || x.aPhoto;
-    draw(head(run.name, true) + `<p class="minaosi-left" role="status">あと ${run.queue.length}問${run.subject || run.old ? "" : `　${escape(x.subject)}`}</p><div class="minaosi-card">${side(x, "q")}${run.open ? `<hr><h3>答え</h3>${side(x, "a") || '<p class="hint">答えは入っていないよ。教科書やワークで確かめてね。</p>'}` : ""}</div>
+    draw(head(run.name, true) + `<p class="minaosi-left" role="status">あと ${run.queue.length}問${(run.subject && run.subject !== BOX) || run.old ? "" : `　${escape(x.subject)}`}</p><div class="minaosi-card">${side(x, "q")}${run.open ? `<hr><h3>答え</h3>${side(x, "a") || '<p class="hint">答えは入っていないよ。教科書やワークで確かめてね。</p>'}` : ""}</div>
       <div class="actions">${run.open ? act("no", "まだ", "secondary") + act("yes", "わかった", "primary") : act("show", answer ? "答えを見る" : "考えた", "primary")}</div>
       <div class="minaosi-small">${act("edit", "なおす", "plain", "", `data-id="${escape(x.id)}"`)}</div>`);
   }
   function answer(good) {
     const items = load(), id = run.queue.shift(), x = items.find(x => x.id === id); if (!x) return card();
     // 1日に何周しても、数えるのは1回。「まだ」なら、はじめから
-    if (good) { if (x.day !== today() || !x.ok) x.ok = Math.min(ENOUGH, (x.ok || 0) + 1); } else { x.ok = 0; run.queue.push(id); }
+    if (x.noteId && !learned(x)) {
+      // 復習は登録の翌日、3日後、7日後。早めに練習しても進めない。
+      if (!good) {
+        x.ok = 0; x.due = nextDay(1); run.queue.push(id);
+      } else if (Date.now() >= x.due) {
+        x.ok++;
+        x.due = nextDay([2, 4, 0][x.ok - 1]);
+      }
+    } else if (good) { if (x.day !== today() || !x.ok) x.ok = Math.min(ENOUGH, (x.ok || 0) + 1); } else { x.ok = 0; run.queue.push(id); }
     x.day = today(); x.last = Date.now(); run.open = false; if (put(items)) card(); else { if (good) run.queue.unshift(id); else run.queue.unshift(run.queue.pop()); }
   }
 
@@ -152,6 +164,24 @@ window.minaosi = (() => {
     if (s === "英語") return "英語";
     return "そのほか";
   };
+  function nextDay(days) {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime();
+  }
+  function addNote(row) {
+    const { q, a } = row.card || row;
+    if (!q || !a) return "答えのあるカードを入れてね";
+    const items = load();
+    let x = items.find(i => i.noteId === row.id || (i.q === q && i.a === a));
+    if (x?.noteId) return x.subject + "に入っているよ";
+    if (!x) {
+      x = { id: uid(), at: Date.now(), ok: 0, tokei: 1, subject: drillSubject(row.subject), q, a };
+      items.push(x);
+    }
+    x.noteId = row.id;
+    x.due = nextDay(1);
+    return put(items) ? x.subject + "に入れたよ" : "保存できませんでした";
+  }
   /** Macサーバーが作った確認・【派生】問題を見直しへ取り込む（重複＆削除済みはスキップ） */
   function importDrills(drills) {
     if (!Array.isArray(drills) || !drills.length) return 0;
@@ -162,7 +192,7 @@ window.minaosi = (() => {
       const q = String(d.q || "").trim(), a = String(d.a || "").trim();
       if (!q || !a || q.length > 300 || a.length > 300) continue;
       const key = `D:${q}`;
-      if (known.has(key)) continue;
+      if (known.has(key) || items.some(x => x.noteId && x.q === q && x.a === a)) continue;
       known.add(key);
       items.push({ id: uid(), at: Date.now(), ok: 0, tokei: 1, subject: drillSubject(String(d.subject || "")), q, a });
     }
@@ -181,6 +211,7 @@ window.minaosi = (() => {
   document.addEventListener("click", event => {
     const b = event.target.closest("[data-minaosi]"); if (!b || b.closest(".minaosi-crop")) return; event.stopPropagation(); const what = b.dataset.minaosi;
     if (what === "open") open(); else if (!box) return;
+    else if (what === "notes") window.openKaiwa(addNote, () => home(), () => start(BOX));
     else if (what === "close") box.close(); else if (what === "home") { if (form?.id && run) { form = null; card(); } else { form = null; home(); } }
     else if (what === "start") start(b.dataset.subject, Boolean(b.dataset.learned)); else if (what === "again") start(run.subject, run.old) ?? null;
     else if (what === "show") { run.open = true; card(); } else if (what === "yes") answer(true); else if (what === "no") answer(false);
