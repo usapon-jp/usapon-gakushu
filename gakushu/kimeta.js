@@ -1,5 +1,5 @@
 "use strict";
-// スタディプランナー（「今日の目標」と「できた目標」＋ごほうびシール帳）。
+// スタディプランナー（「今日の目標」と「できた目標」＋ごほうびシール帳＋時計同期）。
 // ・決めるのは本人だけ。1日3つまで。決めなかった日・できなかった日は空白のままで、×は付けない
 // ・「何時までに」を決めた目標だけ、間に合うころに声をかける（計算だけ。AIは使わない）。返事は「はじめる・あとで・きょうはやめる」
 // ・上のカレンダーから、先の日の「やること」と「テスト・行事」を入れられる。テスト・行事は数に入れず、声もかけない
@@ -21,22 +21,27 @@ window.kimeta = (() => {
     ["ok", "🙂", "ふつう"],
     ["tired", "😴", "ちょっとねむい"],
   ];
+  const DEFAULT_WATCH = "";
+  const DEFAULT_MAC = "";
+
   const STICKERS = [
-    ["hanamaru", "はなまる", '<circle cx="24" cy="24" r="19" fill="#fff0f4"/><path d="M24 10c3-4 9-2 8 3 5-2 9 3 5 7 5 2 4 9-1 9 2 5-4 9-8 5-3 5-9 3-8-2-5 2-9-3-5-7-5-2-4-9 1-9-2-5 4-9 8-5z" fill="#ff9eb5"/><circle cx="24" cy="24" r="11" fill="#fff" stroke="#f06283" stroke-width="2.4"/><path d="M24 24c0-2.5 2.4-3.8 4.4-2.5 2.4 1.5 1.8 5.2-.9 6.2-3.4 1.2-6.7-1.6-6.2-5.2.6-4.2 5.4-6.4 9.2-4.2" fill="none" stroke="#f06283" stroke-width="2.3" stroke-linecap="round"/>'],
-    ["star", "きらきら星", '<circle cx="24" cy="24" r="19" fill="#fff9e2"/><path d="M24 8l4.5 9.2 10.1 1.4-7.3 7.1 1.7 10.1L24 31l-9 4.8 1.7-10.1-7.3-7.1 10.1-1.4z" fill="#ffd966" stroke="#e2a530" stroke-width="2" stroke-linejoin="round"/><circle cx="20" cy="23.5" r="1.5" fill="#5e4326"/><circle cx="28" cy="23.5" r="1.5" fill="#5e4326"/><circle cx="17.5" cy="26" r="2" fill="#ffa8b8" opacity=".75"/><circle cx="30.5" cy="26" r="2" fill="#ffa8b8" opacity=".75"/><path d="M21.5 26.8c1.4 1.3 3.6 1.3 5 0" fill="none" stroke="#5e4326" stroke-width="1.6" stroke-linecap="round"/>'],
-    ["usagi", "うさぽん", '<circle cx="24" cy="24" r="19" fill="#fdf0f6"/><ellipse cx="18" cy="14" rx="4.2" ry="9" transform="rotate(-10 18 14)" fill="#fff" stroke="#d9b8c8" stroke-width="2"/><ellipse cx="30" cy="14" rx="4.2" ry="9" transform="rotate(10 30 14)" fill="#fff" stroke="#d9b8c8" stroke-width="2"/><ellipse cx="18" cy="14.5" rx="2" ry="5.5" transform="rotate(-10 18 14.5)" fill="#ffbfd1"/><ellipse cx="30" cy="14.5" rx="2" ry="5.5" transform="rotate(10 30 14.5)" fill="#ffbfd1"/><circle cx="24" cy="28" r="11" fill="#fff" stroke="#d9b8c8" stroke-width="2"/><circle cx="19.5" cy="27.5" r="1.5" fill="#5c433b"/><circle cx="28.5" cy="27.5" r="1.5" fill="#5c433b"/><circle cx="16.8" cy="30.2" r="2.2" fill="#ffb8c9" opacity=".8"/><circle cx="31.2" cy="30.2" r="2.2" fill="#ffb8c9" opacity=".8"/><path d="M22.2 30.2c1 1.2 2.6 1.2 3.6 0" fill="none" stroke="#5c433b" stroke-width="1.5" stroke-linecap="round"/>'],
-    ["daikon", "だいこん先生", '<circle cx="24" cy="24" r="19" fill="#eef8f0"/><path d="M24 16c-4-4-8-5-9-9 4-1 7 2 9 6 2-4 5-7 9-6-1 4-5 5-9 9z" fill="#68b878" stroke="#428a52" stroke-width="1.6" stroke-linejoin="round"/><path d="M16 17c0-3 3.6-4.5 8-4.5s8 1.5 8 4.5v10c0 5-3.2 10.5-8 12-4.8-1.5-8-7-8-12z" fill="#fff" stroke="#c8c2b6" stroke-width="2"/><circle cx="20.5" cy="24" r="1.5" fill="#4f3d33"/><circle cx="27.5" cy="24" r="1.5" fill="#4f3d33"/><circle cx="18" cy="26.5" r="2" fill="#ffb3c0" opacity=".75"/><circle cx="30" cy="26.5" r="2" fill="#ffb3c0" opacity=".75"/><path d="M21.8 27.4c1.3 1.2 3.1 1.2 4.4 0" fill="none" stroke="#4f3d33" stroke-width="1.5" stroke-linecap="round"/>'],
-    ["heart", "ハート", '<circle cx="24" cy="24" r="19" fill="#fff0f5"/><path d="M24 37S10.5 28.8 10.5 19.6c0-4.6 3.5-8.1 7.8-8.1 2.6 0 4.6 1.3 5.7 3.1 1.1-1.8 3.1-3.1 5.7-3.1 4.3 0 7.8 3.5 7.8 8.1C37.5 28.8 24 37 24 37z" fill="#ff94b4" stroke="#e05882" stroke-width="2" stroke-linejoin="round"/><path d="M16 17.5c.8-1.6 2.3-2.5 4-2.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>'],
-    ["ribbon", "リボン", '<circle cx="24" cy="24" r="19" fill="#f4effd"/><path d="M22 25l-5 11 4-1 2 3 2-11zm4 0l5 11-4-1-2 3-2-11z" fill="#c3a6f5" stroke="#8a65cc" stroke-width="1.6" stroke-linejoin="round"/><path d="M24 23c-5-7-14-9-14-1 0 6 8 7 14 1zm0 0c5-7 14-9 14-1 0 6-8 7-14 1z" fill="#d9c6fb" stroke="#8a65cc" stroke-width="2" stroke-linejoin="round"/><circle cx="24" cy="23" r="4.2" fill="#f4effd" stroke="#8a65cc" stroke-width="2"/>'],
-    ["strawberry", "いちご", '<circle cx="24" cy="24" r="19" fill="#fff1f2"/><path d="M14 21c0-5 4.5-7 10-7s10 2 10 7c0 7.5-5.5 15-10 16.5C19.5 36 14 28.5 14 21z" fill="#ff7d95" stroke="#d84b68" stroke-width="2"/><path d="M15 17c3 1 5-1 9-4 4 3 6 5 9 4-2 2.5-5 3.2-9 2.2-4 1-7 .3-9-2.2z" fill="#6cc07e" stroke="#3f8b52" stroke-width="1.5" stroke-linejoin="round"/><circle cx="19.5" cy="23" r="1.2" fill="#fff5cc"/><circle cx="24" cy="25.5" r="1.2" fill="#fff5cc"/><circle cx="28.5" cy="23" r="1.2" fill="#fff5cc"/><circle cx="21.5" cy="30" r="1.2" fill="#fff5cc"/><circle cx="26.5" cy="30" r="1.2" fill="#fff5cc"/>'],
-    ["clover", "よつば", '<circle cx="24" cy="24" r="19" fill="#edf9f2"/><path d="M24 24c0 5 1 10 3 13" fill="none" stroke="#459469" stroke-width="2.4" stroke-linecap="round"/><circle cx="18.5" cy="17.5" r="6" fill="#8ad8ad" stroke="#459469" stroke-width="1.8"/><circle cx="29.5" cy="17.5" r="6" fill="#8ad8ad" stroke="#459469" stroke-width="1.8"/><circle cx="18.5" cy="27.5" r="6" fill="#8ad8ad" stroke="#459469" stroke-width="1.8"/><circle cx="29.5" cy="27.5" r="6" fill="#8ad8ad" stroke="#459469" stroke-width="1.8"/><circle cx="24" cy="22.5" r="2.6" fill="#e9faef"/>'],
-    ["crown", "おうかん", '<circle cx="24" cy="24" r="19" fill="#fff8e4"/><path d="M11 31l2-14 7 6 4-10 4 10 7-6 2 14z" fill="#ffe07d" stroke="#d99a26" stroke-width="2" stroke-linejoin="round"/><rect x="11" y="31" width="26" height="5" rx="2.5" fill="#ffd257" stroke="#d99a26" stroke-width="1.8"/><circle cx="24" cy="27" r="2.4" fill="#ff8fab"/><circle cx="17" cy="27.5" r="1.6" fill="#7bc4f2"/><circle cx="31" cy="27.5" r="1.6" fill="#7bc4f2"/>'],
-    ["cat", "ねこ", '<circle cx="24" cy="24" r="19" fill="#fdf5eb"/><path d="M13 24l1-12 7 6h6l7-6 1 12c0 7-4.8 12-11 12s-11-5-11-12z" fill="#fff7ee" stroke="#c79e7a" stroke-width="2" stroke-linejoin="round"/><path d="M15 16l2.8 2.8m15.2-2.8l-2.8 2.8" stroke="#f7b2c4" stroke-width="2.2" stroke-linecap="round"/><circle cx="19.5" cy="25" r="1.6" fill="#5c433b"/><circle cx="28.5" cy="25" r="1.6" fill="#5c433b"/><ellipse cx="24" cy="27.8" rx="1.6" ry="1.1" fill="#f08ea3"/><path d="M22 29.4c.9 1.1 1.6 1 2 0 .4 1 1.1 1.1 2 0" fill="none" stroke="#5c433b" stroke-width="1.4" stroke-linecap="round"/>'],
+    ["hanamaru", "はなまる"],
+    ["star", "きらきら星"],
+    ["usagi", "うさぽん"],
+    ["daikon", "だいこん先生"],
+    ["heart", "ハート"],
+    ["ribbon", "リボン"],
+    ["strawberry", "いちご"],
+    ["clover", "よつば"],
+    ["crown", "おうかん"],
+    ["cat", "ねこ"],
+    ["bear", "くま"],
+    ["tulip", "チューリップ"],
   ];
-  const STICKER_MAP = Object.fromEntries(STICKERS.map(([id, label, svg]) => [id, { id, label, svg }]));
-  const stickerSvg = (id, cls = "sp-sticker-svg") => {
+  const STICKER_MAP = Object.fromEntries(STICKERS.map(([id, label]) => [id, { id, label }]));
+  const stickerSvg = (id, cls = "sp-sticker-img") => {
     const s = STICKER_MAP[id] || STICKER_MAP.hanamaru;
-    return `<svg class="${cls}" viewBox="0 0 48 48" aria-hidden="true">${s.svg}</svg>`;
+    return `<img class="${cls}" src="assets/stickers/${s.id}.webp?v=1" alt="" width="48" height="48" decoding="async">`;
   };
   const stickerLabel = id => (STICKER_MAP[id] || STICKER_MAP.hanamaru).label;
 
@@ -56,6 +61,8 @@ window.kimeta = (() => {
       defaultSticker: STICKER_MAP[p.defaultSticker] ? p.defaultSticker : "hanamaru",
       ddayLabel: typeof p.ddayLabel === "string" ? p.ddayLabel : "",
       ddayDate: typeof p.ddayDate === "string" ? p.ddayDate : "",
+      watchUrl: typeof p.watchUrl === "string" && p.watchUrl.trim() ? p.watchUrl.trim() : DEFAULT_WATCH,
+      macUrl: typeof p.macUrl === "string" ? p.macUrl.trim() : "",
     };
   };
   const put = (list, events = loadEvents(), notes = loadNotes(), prefs = loadPrefs()) => {
@@ -84,6 +91,12 @@ window.kimeta = (() => {
   };
   const subjectOf = x => SUBJ_KEY[x?.subject] ? x.subject : inferSubject(x?.name);
   const subjCode = x => SUBJ_KEY[subjectOf(x)] || "other";
+  const defaultMacBase = () => {
+    const p = loadPrefs();
+    if (p.macUrl) return p.macUrl.replace(/\/+$/, "");
+    if (/^\/app(\/|$)/.test(location.pathname)) return location.origin;
+    return DEFAULT_MAC;
+  };
   const ddayInfo = () => {
     const p = loadPrefs();
     if (!p.ddayDate || !/^\d{4}-\d{2}-\d{2}$/.test(p.ddayDate)) return null;
@@ -142,7 +155,7 @@ window.kimeta = (() => {
 
     const footer = !tomorrow ? `<div class="sp-footer">
       <div class="sp-footer-row">
-        <button type="button" class="sp-chip-btn" data-kimeta="stickers">${stickerSvg(prefs.defaultSticker, "sp-mini-svg")}<span>シール帳</span></button>
+        <button type="button" class="sp-chip-btn" data-kimeta="stickers">${stickerSvg(prefs.defaultSticker, "sp-mini-img")}<span>シール帳</span></button>
         <div class="sp-moods" role="group" aria-label="きょうのきぶん">${MOODS.map(([id, emoji, label]) =>
           `<button type="button" data-kimeta="mood" data-mood="${id}" aria-pressed="${dayNote.mood === id}" aria-label="${label}" title="${label}">${emoji}</button>`
         ).join("")}</div>
@@ -155,6 +168,7 @@ window.kimeta = (() => {
       <div class="sp-top">
         <span class="sp-date">${dateLbl}</span>
         <button type="button" class="sp-dday${dd ? " is-set" : ""}" data-kimeta="dday">${escape(ddText)}</button>
+        <button type="button" class="sp-sync-btn" data-kimeta="watch-sync" title="学習時計と同期">時計と同期</button>
       </div>
       <div class="section-head"><h2>${tomorrow ? "あした" : "今日"}の目標</h2>
         <div class="kimeta-days" role="group" aria-label="日を選ぶ"><button type="button" data-kimeta="today" aria-pressed="${!tomorrow}">きょう</button><button type="button" data-kimeta="tomorrow" aria-pressed="${tomorrow}">あした</button></div></div>
@@ -178,11 +192,11 @@ window.kimeta = (() => {
     const doneMonth = list.filter(x => x.done && x.day.startsWith(month));
     const count = doneMonth.length;
     const def = loadPrefs().defaultSticker;
-    return `<section class="card kimeta-week sp-week" aria-label="できた目標"><div class="section-head"><h2>できた目標</h2><div class="sp-week-meta"><span class="sp-st-count">${stickerSvg(def, "sp-mini-svg")} ${count}まい</span><strong>今月 ${count}<small> 回</small></strong></div></div>
+    return `<section class="card kimeta-week sp-week" aria-label="できた目標"><div class="section-head"><h2>できた目標</h2><div class="sp-week-meta"><span class="sp-st-count">${stickerSvg(def, "sp-mini-img")} ${count}まい</span><strong>今月 ${count}<small> 回</small></strong></div></div>
       <ol>${days.map(day => {
         const hits = list.filter(x => x.day === day && x.done), n = hits.length, [y, m, d] = day.split("-").map(Number);
         const st = n ? (hits.at(-1).sticker || def) : "";
-        return `<li><small>${weekdays[(new Date(y, m - 1, d).getDay() + 6) % 7]}</small><i class="${n ? "is-done" : ""}">${n || ""}</i>${st ? `<span class="sp-week-st">${stickerSvg(st, "sp-mini-svg")}</span>` : `<span class="sp-week-st is-empty"></span>`}<span class="sr-only">${m}月${d}日 ${n ? n + "つできた" : ""}</span></li>`;
+        return `<li><small>${weekdays[(new Date(y, m - 1, d).getDay() + 6) % 7]}</small><i class="${n ? "is-done" : ""}">${n || ""}</i>${st ? `<span class="sp-week-st">${stickerSvg(st, "sp-mini-img")}</span>` : `<span class="sp-week-st is-empty"></span>`}<span class="sr-only">${m}月${d}日 ${n ? n + "つできた" : ""}</span></li>`;
       }).join("")}</ol></section>`;
   }
 
@@ -277,6 +291,7 @@ window.kimeta = (() => {
       <h2>目標日カウントダウン</h2>
       <label>なまえ<input type="text" name="ddayLabel" maxlength="20" placeholder="高校受験・期末テスト" value="${escape(p.ddayLabel)}"></label>
       <label>目標の日<input type="date" name="ddayDate" value="${escape(p.ddayDate)}"></label>
+      <p class="hint">時計と同期すると、学習時計の待機画面にも表示されるよ。</p>
       <div class="actions"><button type="submit" class="primary">ほぞん</button><button type="button" class="secondary" data-kimeta="close">もどる</button></div>
       ${p.ddayDate ? '<button type="button" class="plain" data-kimeta="dday-clear">カウントダウンをけす</button>' : ""}
     </form>`;
@@ -294,6 +309,151 @@ window.kimeta = (() => {
     });
     box.addEventListener("close", () => box.remove());
     document.body.append(box); box.showModal();
+  }
+
+  // ── 学習時計と同期 ＆ 自宅Mac 学習辞書 ──
+  function normalizeBase(u, fallback) {
+    const t = String(u || "").trim().replace(/\/+$/, "");
+    if (!t) return fallback;
+    return /^https?:\/\//i.test(t) ? t : "http://" + t;
+  }
+
+  async function refreshDictView(box) {
+    const out = box.querySelector("#sp-dict-list");
+    if (!out) return;
+    const mac = normalizeBase(box.querySelector("[name=macUrl]")?.value, defaultMacBase());
+    if (!mac) {
+      out.innerHTML = '<p class="hint">自宅Macのアドレスを入れると学習辞書と派生問題につながるよ。</p>';
+      return;
+    }
+    out.textContent = "よみこみ中…";
+    try {
+      const r = await fetch(`${mac}/dict`, { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const d = await r.json();
+      const qa = Array.isArray(d.qa) ? d.qa.slice(0, 6) : [];
+      const tr = Array.isArray(d.translate) ? d.translate.slice(0, 4) : [];
+      const drillN = Number(d.drillCount) || 0;
+      const rows = [
+        ...qa.map(x => `<li><span class="sp-dict-tag">${escape(x.value?.subject || "学習")}${x.verified ? " ✓" : ""}</span><span>${escape(x.query || "")}</span></li>`),
+        ...tr.map(x => `<li><span class="sp-dict-tag is-en">英語</span><span>${escape(x.query || "")} → ${escape(x.value?.en || x.value?.ja || "")}</span></li>`),
+      ];
+      out.innerHTML = `<p class="sp-dict-summary">基本 <strong>${Number(d.curatedCount) || 0}件</strong> ／ おぼえたQ&amp;A <strong>${Number(d.learnedQaCount) || 0}件</strong> ／ 英語 <strong>${Number(d.learnedTranslateCount) || 0}件</strong> ／ 派生問題 <strong>${drillN}問</strong></p>` +
+        (drillN ? `<button type="button" class="secondary sp-drills-btn" data-kimeta="import-drills">派生問題を見直しに取り込む（${drillN}問）</button>` : "") +
+        (rows.length ? `<ul class="sp-dict-items">${rows.join("")}</ul>` : '<p class="hint">時計で質問すると、ここにどんどんたまるよ！</p>');
+    } catch {
+      out.innerHTML = '<p class="hint">自宅Macの学習辞書につながりませんでした。</p>';
+    }
+  }
+
+  async function importDrillsFromMac(box) {
+    const mac = normalizeBase(box.querySelector("[name=macUrl]")?.value, defaultMacBase());
+    const status = box.querySelector("#sp-sync-status");
+    if (!mac) {
+      if (status) { status.className = "sp-sync-status is-err"; status.textContent = "自宅Macのアドレスを入れてね。"; }
+      return;
+    }
+    try {
+      const r = await fetch(`${mac}/drills`, { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const d = await r.json();
+      const added = minaosi.importDrills(d.drills || []);
+      if (status) {
+        status.className = "sp-sync-status is-ok";
+        status.textContent = added ? `派生問題 +${added}問を見直しに取り込みました！` : "新しい派生問題はありません（ぜんぶ取り込み済み）。";
+      }
+    } catch {
+      if (status) { status.className = "sp-sync-status is-err"; status.textContent = "派生問題を読み込めませんでした。"; }
+    }
+  }
+
+  function openWatchSync() {
+    byId("kimeta-watch")?.remove();
+    const p = loadPrefs(), macDef = p.macUrl || defaultMacBase();
+    const box = document.createElement("dialog");
+    box.id = "kimeta-watch"; box.className = "sp-dialog kimeta-editor"; box.setAttribute("aria-label", "学習時計と同期");
+    box.innerHTML = `<div class="sp-sheet">
+      <div class="sp-sheet-head"><h2>学習時計と同期</h2>${button("kimeta", "", "icon-button", "close", 'data-kimeta="close" aria-label="とじる"')}</div>
+      <label>1号機のアドレス<input type="text" name="watchUrl" value="${escape(p.watchUrl)}" placeholder="例: http://192.168.0.13"></label>
+      <label>自宅Macのアドレス<input type="text" name="macUrl" value="${escape(macDef)}" placeholder="例: http://192.168.0.5:8080"></label>
+      <button type="button" class="primary sp-sync-go" data-kimeta="watch-run">時計と同期する</button>
+      <p class="sp-sync-status" id="sp-sync-status" role="status"></p>
+      <div class="sp-dict-box">
+        <div class="sp-dict-head"><h3>自宅Mac 学習辞書</h3><button type="button" class="plain" data-kimeta="dict-reload">更新</button></div>
+        <div id="sp-dict-list" class="hint">よみこみ中…</div>
+      </div>
+      <details class="sp-manual">
+        <summary>うまくつながらない時は（手動GP1 / GR1）</summary>
+        <p class="hint">Safariなどで <a id="sp-watch-link" href="${escape(p.watchUrl || "#")}" target="_blank" rel="noopener">${escape(p.watchUrl || "時計のアドレス")}</a> を開いても同期できるよ。</p>
+        <textarea id="sp-gp1" rows="3" readonly>${escape(forWatch())}</textarea>
+        <button type="button" class="secondary" data-kimeta="gp1-copy">GP1をコピー</button>
+        <textarea id="sp-gr1" rows="3" placeholder="時計のGR1をここに貼り付け"></textarea>
+        <button type="button" class="secondary" data-kimeta="gr1-import">GR1をとりこむ</button>
+      </details>
+      <div class="actions"><button type="button" class="secondary" data-kimeta="close">とじる</button></div>
+    </div>`;
+    box.addEventListener("click", e => { if (e.target === box) box.close(); });
+    box.addEventListener("close", () => box.remove());
+    document.body.append(box); box.showModal();
+    refreshDictView(box);
+  }
+
+  async function runWatchSync(box) {
+    const status = box.querySelector("#sp-sync-status");
+    const watchUrl = normalizeBase(box.querySelector("[name=watchUrl]").value, "");
+    const macUrl = normalizeBase(box.querySelector("[name=macUrl]").value, defaultMacBase());
+    const nextPrefs = { ...loadPrefs(), watchUrl, macUrl };
+    put(load(), loadEvents(), loadNotes(), nextPrefs);
+    if (!watchUrl) {
+      status.className = "sp-sync-status is-err";
+      status.textContent = "1号機のアドレス（例: http://192.168.0.13）を入れてね。";
+      return;
+    }
+    const link = box.querySelector("#sp-watch-link");
+    if (link) { link.href = watchUrl; link.textContent = watchUrl; }
+    status.className = "sp-sync-status";
+    status.textContent = "時計とつないでるよ…";
+    try {
+      await fetch(`${watchUrl}/api/time`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nowMs: Date.now(), offsetMin: -new Date().getTimezoneOffset() }),
+      });
+      const dd = ddayInfo();
+      if (dd) {
+        await fetch(`${watchUrl}/api/settings`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ examOn: true, examLabel: dd.label, examYmd: dd.ymd }),
+        });
+      }
+      const gp1 = forWatch();
+      const gpEl = box.querySelector("#sp-gp1");
+      if (gpEl) gpEl.value = gp1;
+      const resp = await fetch(`${watchUrl}/api/plans`, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+        body: gp1,
+      });
+      if (!resp.ok) throw new Error("plans HTTP " + resp.status);
+      const gr1 = await resp.text();
+      const grEl = box.querySelector("#sp-gr1");
+      if (grEl) grEl.value = gr1;
+      const beforeM = minaosi.items().length;
+      const doneN = fromWatch(gr1);
+      if (macUrl) {
+        try {
+          const dr = await fetch(`${macUrl}/drills`, { cache: "no-store" });
+          if (dr.ok) { const dj = await dr.json(); minaosi.importDrills(dj.drills || []); }
+        } catch {}
+      }
+      const wordN = Math.max(0, minaosi.items().length - beforeM);
+      status.className = "sp-sync-status is-ok";
+      status.textContent = `同期できたよ！（予定の完了 +${doneN}件／見直し・派生問題 +${wordN}問）`;
+    } catch (err) {
+      status.className = "sp-sync-status is-err";
+      status.textContent = "時計につながりませんでした。同じWi-Fiか、下の「手動GP1 / GR1」をためしてね。";
+    }
   }
 
   // ── カレンダー（上の、お知らせの横のボタン）──
@@ -315,12 +475,12 @@ window.kimeta = (() => {
     for (let d = 1, n = new Date(y, m + 1, 0).getDate(); d <= n; d++) {
       const day = `${y}-${m + 1}-${d}`, goals = list.filter(x => x.day === day), ev = events.filter(x => x.day === day);
       const doneGoals = goals.filter(x => x.done);
-      const st = doneGoals.length ? `<span class="sp-cal-st" aria-hidden="true">${stickerSvg(doneGoals.at(-1).sticker || def, "sp-cal-svg")}</span>` : "";
+      const st = doneGoals.length ? `<span class="sp-cal-st" aria-hidden="true">${stickerSvg(doneGoals.at(-1).sticker || def, "sp-cal-img")}</span>` : "";
       cells.push(`<button type="button" data-kimeta="day" data-day="${day}" aria-pressed="${day === picked}"${day === today ? ' aria-current="date"' : ""} aria-label="${m + 1}月${d}日${ev.map(e => "、" + escape(e.name)).join("")}${goals.length ? `、やること${goals.length}つ` : ""}">${st}<b>${d}</b>${chips(ev, goals)}</button>`);
     }
     const goals = list.filter(x => x.day === picked), ev = eventsOf(picked), past = isPast(picked), d = noon(picked), dn = notes[picked];
     const line = (x, kind) => {
-      const st = kind === "goal" && x.done ? `<span class="sp-line-st">${stickerSvg(x.sticker || def, "sp-mini-svg")}</span>` : "";
+      const st = kind === "goal" && x.done ? `<span class="sp-line-st">${stickerSvg(x.sticker || def, "sp-mini-img")}</span>` : "";
       const inner = kind === "event"
         ? `${icon("calendar")}<strong>${escape(x.name)}</strong>${x.time ? `<small>${escape(x.time)}から</small>` : ""}`
         : `<u class="${x.done ? "is-done" : ""}">${x.done ? icon("check") : ""}</u><strong>${escape(x.name)}</strong>${noteOf(x)}${st}`;
@@ -426,6 +586,21 @@ window.kimeta = (() => {
       if (put(load(), loadEvents(), notes)) render();
     }
     else if (what === "dday") openDday();
+    else if (what === "watch-sync") openWatchSync();
+    else if (what === "watch-run") { const box = byId("kimeta-watch"); if (box) runWatchSync(box); }
+    else if (what === "dict-reload") { const box = byId("kimeta-watch"); if (box) refreshDictView(box); }
+    else if (what === "import-drills") { const box = byId("kimeta-watch"); if (box) importDrillsFromMac(box); }
+    else if (what === "gp1-copy") {
+      const gp = byId("sp-gp1"), st = byId("sp-sync-status");
+      navigator.clipboard?.writeText(gp?.value || "").then(() => { if (st) st.textContent = "GP1をコピーしました！"; }).catch(() => { if (st) st.textContent = "長押ししてコピーしてね。"; });
+    }
+    else if (what === "gr1-import") {
+      const gr = byId("sp-gr1"), st = byId("sp-sync-status");
+      try {
+        const beforeM = minaosi.items().length, dN = fromWatch(gr?.value || ""), wN = Math.max(0, minaosi.items().length - beforeM);
+        if (st) { st.className = "sp-sync-status is-ok"; st.textContent = `とりこみました！（完了 +${dN}件／見直し +${wN}問）`; }
+      } catch { if (st) { st.className = "sp-sync-status is-err"; st.textContent = "GR1の形を確認してね。"; } }
+    }
     else if (what === "check") {
       const list = load(), x = list.find(x => x.id === id); if (!x) return;
       if (x.done) { x.done = null; x.run = null; justStuckId = ""; }
