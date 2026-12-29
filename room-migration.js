@@ -92,13 +92,21 @@ window.roomMigration = (() => {
     if(f.size>max) throw Error("設定データが移行上限を超えました");
     return f;
   }
-  async function restore(raw) {
+  function checkedFile(raw) {
     if (typeof raw!=="string" || new TextEncoder().encode(raw).length>max) throw Error("引っ越しデータが大きすぎます");
     const d=JSON.parse(raw);
     if (!obj(d)||d.format!==format||d.version!==1||!obj(d.local)||!Array.isArray(d.media)||!Array.isArray(d.omitted)||
         d.media.length>2000||d.omitted.length>2000) throw Error("うさぽんルームの引っ越しデータを選んでください");
     if(Object.hasOwn(d,"profile")&&!validProfile(d.profile))throw Error("時計の利用者IDが正しくありません");
     if(d.profile&&profile()&&profile()!==d.profile)throw Error("別の利用者の時計データです。今の登録とデータは変更していません。");
+    return d;
+  }
+  function recordsSource(raw) {
+    const d=checkedFile(raw);
+    return JSON.parse(localValue(keys[0],d.gakushu?.[keys[0]] ?? d.local[keys[0]]));
+  }
+  async function restore(raw) {
+    const d=checkedFile(raw);
     const local=Object.entries(d.local).map(([k,v])=>{if(!keys.includes(k))throw Error("移行対象外のデータです");return [k,localValue(k,v)];});
     const additions={tracks:new Map(),videos:new Map(),characters:new Map()};
     for(const m of d.media) {
@@ -165,5 +173,5 @@ window.roomMigration = (() => {
     }
     return omitted;
   }
-  return {exportFile,restore,profile,validProfile};
+  return {exportFile,restore,profile,validProfile,recordsSource};
 })();

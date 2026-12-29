@@ -1,7 +1,7 @@
 "use strict";
 // うさぽんルームから、記録・コイン・お部屋を引き継ぐ。もとの記録は読むだけで、1文字も変えない。
 // ・同じブラウザなら、ボタン1つで写す ・ホーム画面のアプリどうしなど、保存場所が別のときはファイルで運ぶ
-// ・引き継ぎは1回だけ。先に学習アプリで使った記録があっても、消さずに合わせる
+// ・全体の引き継ぎは1回。あとから記録だけ追加できる。先に学習アプリで使った記録があっても、消さずに合わせる
 window.gakushuHikkoshi = (() => {
   const STATE = "mikke.prototype.v1", DONE = "hikkoshi-v1", LATER = "hikkoshi-later-v1";
   const POND = ["usapon-pond-v1", "usapon-pond-v1-more", "usapon-pond-howto-v1"];
@@ -102,8 +102,43 @@ window.gakushuHikkoshi = (() => {
     return { records: next.records.length, points: points(next), missed };
   }
 
+  // 再取り込みは記録だけ。restore はお部屋やメディアにも書き込むため呼ばない。
+  function appendRecords(source) {
+    if (!done()) throw Error("先に引き継ぎをしてね。");
+    const before = localStorage.getItem(STATE), own = parse(before);
+    if (!Array.isArray(own?.records) || !source?.settings?.introduced ||
+        !Array.isArray(source.records)) throw Error("記録を読み込めませんでした。");
+    const name = String(source.settings.name || "").trim();
+    const current = String(own.settings?.name || "").trim();
+    if (name && current && name !== current)
+      throw Error("名前が違うよ。今の記録は変更していません。");
+    const seen = new Set(own.records.map(x => x.id));
+    const add = [];
+    for (const row of source.records) {
+      if (!row?.id || !Number.isFinite(row.at) || !Number.isFinite(new Date(row.at).getTime()) ||
+          (row.points != null && !Number.isFinite(row.points))) throw Error("記録の形式を確認してね。");
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      add.push(row);
+    }
+    if (!add.length) throw Error("新しく追加する記録はないよ。今の記録はそのままです。");
+    add.sort((a,b) => a.at - b.at);
+    const range = [dateLabel(add[0].at), dateLabel(add.at(-1).at)].join(" 〜 ");
+    const pt = add.reduce((n,x) => n + (x.points || 0), 0);
+    if (!confirm(`${name || "うさぽんルーム"}の記録を${add.length}件（${pt} pt）追加しますか？\n${range}\n同じ番号の記録は飛ばします。今のお部屋や設定は変わりません。`)) return;
+    if (localStorage.getItem(STATE) !== before) throw Error("記録が更新されました。もう一度選んでね。");
+    own.records = own.records.concat(add).sort((a,b) => a.at - b.at);
+    const value = JSON.stringify(own);
+    try {
+      localStorage.setItem(STATE, value);
+      if (localStorage.getItem(STATE) !== value) throw Error();
+    } catch { throw Error("保存できませんでした。空き容量を確認してね。"); }
+    gakushuHokan.freeze();
+    return { added:add.length, records:own.records.length, points:points(own), missed:[] };
+  }
+
   /* ---------- 画面 ---------- */
-  const finished = r => `<h2>引き継いだよ</h2><p>きろく ${r.records}こ、コイン ${r.points} pt。</p>${r.missed.length ? `<p class="hint">うつせなかったもの：${escape(r.missed.join("、"))}</p>` : ""}
+  const finished = r => `<h2>${r.added ? "記録を" + r.added + "件追加したよ" : "引き継いだよ"}</h2><p>きろく ${r.records}こ、コイン ${r.points} pt。</p>${r.missed.length ? `<p class="hint">うつせなかったもの：${escape(r.missed.join("、"))}</p>` : ""}
     <p class="hint">うさぽんルームの記録も、そのまま残っているよ。</p><div class="actions" style="margin-top:18px"><button type="button" class="primary" data-hikkoshi="reload">はじめる</button></div>`;
   function ask() {
     const from = motoState(), box = document.createElement("dialog");
@@ -121,7 +156,10 @@ window.gakushuHikkoshi = (() => {
   function settingsMarkup() {
     const d = done();
     return `<details class="routine-option"><summary>うさぽんルームからの引き継ぎ</summary>${d
-      ? `<p class="hint">引き継ぎずみ（きろく ${Number(d.records) || 0}こ、コイン ${Number(d.points) || 0} pt）</p>`
+      ? `<p class="hint">引き継ぎずみ（初回のきろく ${Number(d.records) || 0}こ、コイン ${Number(d.points) || 0} pt）</p>
+        <label class="plain">最新ファイルから記録を追加<input type="file" accept=".txt,text/plain" data-add-records></label>
+        ${motoState() ? '<button type="button" class="plain" data-hikkoshi="add-records">このブラウザから記録を追加</button>' : ""}
+        <p class="hint">まだ入っていない記録だけを追加するよ。お部屋や設定はそのまま。 ${HOW}</p>`
       : `${motoState() ? '<button type="button" class="plain" data-hikkoshi="ask">このブラウザのうさぽんルームから引き継ぐ</button>' : ""}
         <label class="plain">引っ越しファイルから引き継ぐ<input type="file" accept=".txt,text/plain" data-hikkoshi-file></label><p class="hint">${HOW}</p>`}
       <button type="button" class="plain" data-hikkoshi="file">引っ越しファイルを作る</button><p role="status" class="hint" data-hikkoshi-status></p></details>`;
@@ -138,14 +176,20 @@ window.gakushuHikkoshi = (() => {
     const b = event.target.closest("[data-hikkoshi]"); if (!b) return;
     event.preventDefault(); event.stopPropagation();
     const what = b.dataset.hikkoshi, box = b.closest("dialog");
-    if (what === "copy") run(b, copy);
+    if (what === "add-records") run(b, () => appendRecords(motoState()));
+    else if (what === "copy") run(b, copy);
     else if (what === "file") run(b, saveFile);
     else if (what === "ask") ask();
     else if (what === "later") { if (!box.dataset.busy) { localStorage.setItem(LATER, "1"); box.close(); } }
     else if (what === "reload") location.reload();
   }, true);
   document.addEventListener("change", event => {
-    if (event.target.matches?.("[data-hikkoshi-file]") && event.target.files[0]) run(event.target, () => readFile(event.target.files[0]));
+    const input = event.target;
+    if (!input.matches?.("[data-hikkoshi-file],[data-add-records]") || !input.files[0]) return;
+    const file = input.files[0];
+    input.value = "";
+    run(input, async () => input.hasAttribute("data-add-records")
+      ? appendRecords(roomMigration.recordsSource(await file.text())) : readFile(file));
   });
   // 引き継ぎがすんだ箱を Esc などで閉じても、古い画面のまま使い続けないように
   document.addEventListener("close", event => { if (event.target.querySelector?.('[data-hikkoshi="reload"]')) location.reload(); }, true);
