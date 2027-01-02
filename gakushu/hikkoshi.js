@@ -5,7 +5,7 @@
 window.gakushuHikkoshi = (() => {
   const STATE = "mikke.prototype.v1", DONE = "hikkoshi-v1", LATER = "hikkoshi-later-v1";
   const POND = ["usapon-pond-v1", "usapon-pond-v1-more", "usapon-pond-howto-v1"];
-  const PLAIN = ["mikke-timer-bgm", "kesa-log-v1", "usapon-hakoniwa-v1", "usapon-hakoniwa-rooms-v1", ...POND, "mikke.notice.seen"];
+  const PLAIN = ["minaosi-tokei-v1", "mikke-timer-bgm", "kesa-log-v1", "usapon-hakoniwa-v1", "usapon-hakoniwa-rooms-v1", ...POND, "mikke.notice.seen"];
   const STORES = [["mikke-routine-videos", "videos"], ["mikke-timer-audio", "tracks", "id"], ["mikke-my-characters", "assets"]];
   // 動いている途中の計測と、前の時計とのつながりは、もとのアプリのもの。持ってくると二重に数えてしまう
   const LEAVE = ["watch", "clockCatalogDirty", "presetRun", "stopwatch", "routineRun"];
@@ -78,6 +78,7 @@ window.gakushuHikkoshi = (() => {
   }
   async function saveFile() {
     const data = JSON.parse(await (await roomMigration.exportFile()).text());
+    if (data.omitted.length && !confirm("容量や形式のため写真・音楽など " + data.omitted.length + " 件は含められません。残りを保存しますか？")) return;
     delete data.profile; data.gakushu = { [STATE]: JSON.stringify(merge(null, parse(localStorage.getItem(STATE)))) };
     for (const k of PLAIN) { const v = localStorage.getItem(k); if (v !== null) data.gakushu[k] = v; }
     const file = new File([JSON.stringify(data)], "usapon-gakushu-hikkoshi.txt", { type: "text/plain" });
@@ -93,6 +94,10 @@ window.gakushuHikkoshi = (() => {
     const raw = await file.text(), all = parse(raw);
     if (!all) throw Error("このファイルではないみたい。「usapon-gakushu-hikkoshi」をえらんでね。");
     const extra = obj(all.gakushu) ? all.gakushu : {}, whole = parse(extra[STATE]);
+    for (const key of ["minaosi-v1", "kimeta-v1"]) {
+      if (all.extra?.[key] && localStorage.getItem(key) && localStorage.getItem(key) !== JSON.stringify(all.extra[key]))
+        throw Error("この端末にはすでに小テストか予定があります。上書きせずに止めました。");
+    }
     const before = localStorage.getItem(STATE), missed = await roomMigration.restore(raw);
     // 前の形のファイル（gakushu の欄がない）なら、本体が読みこんだ分だけを使う
     const now = whole?.settings?.introduced && Array.isArray(whole.records) ? whole : parse(localStorage.getItem(STATE)), next = merge(parse(before), now);
@@ -151,11 +156,11 @@ window.gakushuHikkoshi = (() => {
     box.addEventListener("close", () => box.remove());
     document.body.append(box); box.showModal();
   }
-  const HOW = "うさぽんルームの左上のリボン →「学習アプリへ引き継ぐ」で作ったファイルを、えらんでね。";
-  const introMarkup = () => done() ? "" : `<div class="hikkoshi-intro"><label class="plain">うさぽんルームから引き継ぐ<input type="file" accept=".txt,text/plain" data-hikkoshi-file></label><p class="hint">${HOW}</p><p role="status" class="hint" data-hikkoshi-status></p></div>`;
+  const HOW = "自宅版は左上のリボン →「うさぽんルームからの引き継ぎ」→「引っ越しファイルを作る」。うさぽんルームの左上のリボン →「学習アプリへ引き継ぐ」で作ったファイルを、えらんでね。";
+  const introMarkup = () => done() ? "" : `<div class="hikkoshi-intro"><study-offline class="hint"></study-offline><label class="plain">学習アプリ・うさぽんルームから引き継ぐ<input type="file" accept=".txt,text/plain" data-hikkoshi-file></label><p class="hint">${HOW}</p><p role="status" class="hint" data-hikkoshi-status></p></div>`;
   function settingsMarkup() {
     const d = done();
-    return `<details class="routine-option"><summary>うさぽんルームからの引き継ぎ</summary>${d
+    return `<study-offline class="hint"></study-offline><details class="routine-option"><summary>うさぽんルームからの引き継ぎ</summary>${d
       ? `<p class="hint">引き継ぎずみ（初回のきろく ${Number(d.records) || 0}こ、コイン ${Number(d.points) || 0} pt）</p>
         <label class="plain">最新ファイルから記録を追加<input type="file" accept=".txt,text/plain" data-add-records></label>
         ${motoState() ? '<button type="button" class="plain" data-hikkoshi="add-records">このブラウザから記録を追加</button>' : ""}

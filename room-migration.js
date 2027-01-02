@@ -11,13 +11,14 @@ window.roomMigration = (() => {
   };
   const max = 40 * 1024 * 1024;
   const config = {
+    photos: { db: "minaosi-photos", store: "photos" },
     videos: { db: "mikke-routine-videos", store: "videos" },
     tracks: { db: "mikke-timer-audio", store: "tracks", keyPath: "id" },
     characters: { db: "mikke-my-characters", store: "assets" },
   };
   const keys = ["mikke.prototype.v1", "mikke-timer-bgm", "kesa-log-v1"];
   // 学習アプリで足した分：箱庭の設定と、釣りの記録
-  const extraKeys = ["usapon-hakoniwa-v1","usapon-pond-v1","usapon-pond-v1-more","kimeta-v1"];
+  const extraKeys = ["usapon-hakoniwa-v1","usapon-pond-v1","usapon-pond-v1-more","kimeta-v1","minaosi-v1"];
   const validId = s => typeof s === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,150}$/.test(s);
   const validCharKey = s => typeof s === "string" && /^my-[a-z0-9]{6,16}\/(?:still|happy|blink|sleep|(?:idle|dance|wave)\/(?:anim|[0-9]{1,2}))$/.test(s);
   const validStoreId = (store, id) => store === "characters" ? validCharKey(id) : validId(id);
@@ -80,7 +81,7 @@ window.roomMigration = (() => {
     }
     for (const store of Object.keys(config)) {
       for (const [id,value] of await rows(store)) {
-        const blob=store==="tracks"?value?.blob:value, name=text(value?.name)||text(id);
+        const blob=store==="photos" && value instanceof ArrayBuffer ? new Blob([value],{type:"image/jpeg"}) : store==="tracks"?value?.blob:value, name=text(value?.name)||text(id);
         if (!validStoreId(store, id) || !(blob instanceof Blob) || !blob.size || blob.size*1.34+1024>budget) {
           data.omitted.push({store,id:text(id),name,reason:"容量または形式のため未移行"}); continue;
         }
@@ -108,9 +109,9 @@ window.roomMigration = (() => {
   async function restore(raw) {
     const d=checkedFile(raw);
     const local=Object.entries(d.local).map(([k,v])=>{if(!keys.includes(k))throw Error("移行対象外のデータです");return [k,localValue(k,v)];});
-    const additions={tracks:new Map(),videos:new Map(),characters:new Map()};
+    const additions={photos:new Map(),tracks:new Map(),videos:new Map(),characters:new Map()};
     for(const m of d.media) {
-      const mimeOk = m.store === "characters"
+      const mimeOk = m.store === "photos" ? m.type === "image/jpeg" : m.store === "characters"
         ? /^image\/(?:webp|png|gif|jpeg)$/i.test(m.type)
         : (m.type==="" || /^(?:audio|video)\/[a-z0-9.+-]+$/i.test(m.type));
       if(!obj(m)||!Object.hasOwn(additions,m.store)||!validStoreId(m.store,m.id)||additions[m.store].has(m.id)||
@@ -119,7 +120,7 @@ window.roomMigration = (() => {
       const content=new Uint8Array(binary.length);
       for(let i=0;i<content.length;i++)content[i]=binary.charCodeAt(i);
       const blob=new File([content],text(m.name)||m.id,{type:m.type,lastModified:Number.isFinite(m.modified)?m.modified:0});
-      additions[m.store].set(m.id,m.store==="tracks"?{id:m.id,name:blob.name,kind:m.meta?.kind==="video"?"video":"audio",album:text(m.meta?.album),blob}:blob);
+      additions[m.store].set(m.id,m.store==="photos"?content.buffer:m.store==="tracks"?{id:m.id,name:blob.name,kind:m.meta?.kind==="video"?"video":"audio",album:text(m.meta?.album),blob}:blob);
     }
     if(Object.hasOwn(d,"hakoniwaRooms")&&!obj(d.hakoniwaRooms))throw Error("箱庭のお部屋の形式が違います");
     const extra=Object.entries(d.extra??{});

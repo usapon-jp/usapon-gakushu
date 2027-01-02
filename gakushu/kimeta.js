@@ -395,7 +395,15 @@ window.kimeta = (() => {
     box.addEventListener("click", e => { if (e.target === box) box.close(); });
     box.addEventListener("close", () => box.remove());
     document.body.append(box); box.showModal();
-    refreshDictView(box);
+    if (location.protocol === "https:") {
+      const manual = box.querySelector(".sp-manual");
+      manual.open = true;
+      manual.querySelector("summary").textContent = "帰宅後に時計と同期";
+      manual.querySelector("p").textContent = "GP1をコピー → 時計の同期QRを開く → GP1に貼って送信。表示されたGR1を下に貼り付けてね。";
+      box.querySelector(".sp-dict-box").hidden = true;
+      box.querySelector(".sp-sync-go").hidden = true;
+      box.querySelectorAll("label").forEach(el => el.hidden = true);
+    } else refreshDictView(box);
   }
 
   async function runWatchSync(box) {

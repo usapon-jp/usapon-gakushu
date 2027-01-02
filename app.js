@@ -2214,6 +2214,7 @@ function renderTimer() {
         iconButton("edit-preset", `${escape(preset.name)}を編集`, "pencil", `data-id="${escape(preset.id)}"`)}</div>`
   ).join("");
   return banner("タイマー", "集中した時間を記録しよう") + `<div class="stack">
+    <study-offline class="hint"></study-offline>
     ${kimeta.card()}
     <section class="card clock-card"><h2>${title}</h2>${dial("dial", "timer-value", isWatch ? "計測" : "集中")}
     ${timePicker(isWatch)}
