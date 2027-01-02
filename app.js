@@ -213,7 +213,7 @@ const byId = id => document.getElementById(id);
 const key = "mikke.prototype.v1";
 const defaultRoomName = "ミッケのおへや";
 const roomTextDuration = 3000;
-const characterNames = { mikke: "白いミッケ", bunny: "ピンクのうさぎ", daikon: "大根", girl: "リボンの女の子", deer: "しか", mocchan: "もっちゃん" };
+const characterNames = { mikke: "白いミッケ", bunny: "ピンクのうさぎ", daikon: "大根", girl: "リボンの女の子", deer: "しか", deer3d: "しか（3D）", mocchan: "もっちゃん", burger: "ハンバーガーうさぎ" };
 const myCharacters = () => state.settings.myCharacters;
 const myCharacterById = id => myCharacters().find(item => item.id === id);
 const characterName = id => myCharacterById(id)?.name ?? characterNames[id] ?? characterNames.mikke;
@@ -259,7 +259,7 @@ function normalizeRoomData(raw) {
     mascotPlace: raw.mascotPlace && typeof raw.mascotPlace === "object" ? { ...raw.mascotPlace } : null,
   };
 }
-const initialSettings = () => ({ mascot: "", name: "", room: "", introduced: false, daikonUnlocked: false, deerUnlocked: false, mocchanUnlocked: false, ohagiPhone: false, valentineUnlocked: false, easterUnlocked: false, character: "mikke", mainCharacter: "mikke", myCharacters: [], roomTheme: "", roomAccent: "match", layers: roomLayers.map(layer => layer.id), positions: {}, flipped: {}, rooms: { koron: defaultRoomData(), deer: defaultRoomData() } });
+const initialSettings = () => ({ mascot: "", name: "", room: "", introduced: false, daikonUnlocked: false, deerUnlocked: false, mocchanUnlocked: false, burgerUnlocked: false, ohagiPhone: false, valentineUnlocked: false, easterUnlocked: false, character: "mikke", mainCharacter: "mikke", myCharacters: [], roomTheme: "", roomAccent: "match", layers: roomLayers.map(layer => layer.id), positions: {}, flipped: {}, rooms: { koron: defaultRoomData(), deer: defaultRoomData() } });
 // ふたり目のキャラクター。まだ選んでいない端末では、これまでどおり しか をふたり目にする
 const partnerOf = settings => settings.partner ?? (settings.deerUnlocked || settings.character === "deer" ? "deer" : "");
 const slotOf = settings => settings.character && settings.character === partnerOf(settings) ? "deer" : "koron";
@@ -545,14 +545,16 @@ const phoneShown = () => Boolean(state.settings.ohagiPhone && window.usaponRoom?
 // 合言葉「ピヨピヨバレンタイン」「ピヨピヨイースター」は、「あそぶ」に季節のミニゲームを出すだけ（公開前の目隠し）
 const seasonOf = code => /^(ピヨピヨ|ぴよぴよ)(バレンタイン|ばれんたいん)$/.test(code ?? "") ? "valentineUnlocked" : /^(ピヨピヨ|ぴよぴよ)(イースター|いーすたー)$/.test(code ?? "") ? "easterUnlocked" : "";
 const isJukenCode = code => code === "じゅけん" || code === "ジュケン" || code === "受験";
+// 合言葉「ウサバーガーください」。ひらがな・カタカナ・漢字のどれで入れてもよい
+const isBurgerCode = code => /^ウサバーガー(クダサイ|下サイ)[!。]?$/.test((code ?? "").replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 96)));
 // 受験生モードは合言葉「じゅけん」を入れた端末だけ選べる（前にオンにしていた端末はそのまま）
 const jukenUnlocked = () => Boolean(state.settings.jukenUnlocked || state.settings.jukenMode);
 const uid = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const escape = value => String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
-const mascotName = () => selectedCharacter() === "mocchan" ? "もっちゃん" : myCharacterById(selectedCharacter())?.name || state.settings.mascot || "ミッケ";
+const mascotName = () => selectedCharacter() === "mocchan" ? "もっちゃん" : selectedCharacter() === "burger" ? characterNames.burger : myCharacterById(selectedCharacter())?.name || state.settings.mascot || "ミッケ";
 const availableCharacters = () => [...Object.keys(characterNames), ...myCharacters().map(item => item.id)].filter(id =>
-  (id !== "daikon" || state.settings.daikonUnlocked) && (id !== "deer" || state.settings.deerUnlocked) &&
-  (id !== "mocchan" || state.settings.mocchanUnlocked));
+  (id !== "daikon" || state.settings.daikonUnlocked) && (!["deer", "deer3d"].includes(id) || state.settings.deerUnlocked) &&
+  (id !== "mocchan" || state.settings.mocchanUnlocked) && (id !== "burger" || state.settings.burgerUnlocked));
 let earActor = null;
 // ブラウザ版だけ：Bluetooth の使えるブラウザなら、時計にルーティンとお部屋を入れられる（watch-sync.js）
 // 時計のメニューは、使う人だけ設定のスイッチで出す（前に時計とつないだことのある端末は、はじめから出す）
@@ -684,6 +686,12 @@ function mikke(alt, resting = false, seated = false, motion = "") {
   }
   if (character === "mocchan") {
     return `<span class="mikke-sprite mocchan-sprite"><img class="mikke-body" src="assets/mocchan-room.svg?v=shine-1" alt="${alt}" width="160" height="160"></span>`;
+  }
+  if (character === "deer3d") return deer3dSprite(alt, resting ? "goro" : motion || "idle");
+  if (character === "burger") {
+    // 体の絵の上に、同じ形から始まる動く絵を重ねる。読みこむまでと「動きを減らす」の端末では、体の絵だけ見える
+    loadBurgerPyon();
+    return `<span class="mikke-sprite burger-sprite"><img class="mikke-body" src="assets/burger/${resting ? "neru" : "body"}.png?v=1" alt="${alt}" width="401" height="372">${burgerMotionMarkup(resting ? "neru" : motion || "idle")}</span>`;
   }
   if (character === "girl") {
     return `<span class="mikke-sprite girl-sprite"><img class="mikke-body" src="assets/girl-${seated ? "seated" : "standing"}.png" alt="${alt}"></span>`;
@@ -1742,6 +1750,8 @@ function wakeDeer() {
 }
 function cheer() {
   wakeDeer();
+  burgerPyon();
+  deer3dKuru();
   cheering = true;
   clearTimeout(cheerTimeout);
   cheerTimeout = setTimeout(() => {
@@ -1764,6 +1774,72 @@ function pokeMikke(button) {
     button.classList.remove("celebrate", "deer-awake");
     pokeTimers.delete(button);
   }, deer ? deerAwakeMs : 1300));
+}
+// ハンバーガーうさぎ：ふだんは息とまばたき、時間を計っている間は考える、つつくと具材がのびてピョーン
+const burgerPyonMs=2800;
+let burgerPyonBlob=null,burgerPyonLoading=false,burgerPyonUrl="",burgerPyonUntil=0,burgerTimer=0;
+function loadBurgerPyon(){
+  if(burgerPyonBlob||burgerPyonLoading)return;
+  burgerPyonLoading=true;
+  fetch("assets/burger/pyon.webp?v=1").then(r=>r.ok?r.blob():Promise.reject()).then(blob=>{burgerPyonBlob=blob;}).catch(()=>{burgerPyonLoading=false;});
+}
+function burgerMotionMarkup(mode,extra=""){
+  const src=mode==="pyon"?burgerPyonUrl:"assets/burger/"+mode+".webp?v=1";
+  return '<img class="burger-motion'+extra+'" src="'+src+'" decoding="async" alt="" aria-hidden="true" data-motion="'+mode+'">';
+}
+const burgerMotion=counting=>Date.now()<burgerPyonUntil?"pyon":counting?"kangae":"idle";
+function burgerPyon(){
+  // とんでいる途中のタップでは、始めからやり直さない
+  if(selectedCharacter()!=="burger"||!burgerPyonBlob||deerStill||Date.now()<burgerPyonUntil)return;
+  if(burgerPyonUrl)URL.revokeObjectURL(burgerPyonUrl);
+  burgerPyonUrl=URL.createObjectURL(burgerPyonBlob);  // 毎回あたらしい住所にして、始めのコマから動かす
+  burgerPyonUntil=Date.now()+burgerPyonMs;
+  // のびた顔がふきだしにかくれないように、とんでいる間だけ、ふきだしを上へよける
+  const box=byId("main").querySelector(".mascot")?.getBoundingClientRect();
+  if(box)byId("main").style.setProperty("--burger-up",-Math.round(Math.max(0,Math.min(box.height*.76,box.top-120)))+"px");
+  const node=byId("main").querySelector(".mascot .burger-motion");
+  if(node)node.outerHTML=burgerMotionMarkup("pyon");
+  clearTimeout(burgerTimer);
+  burgerTimer=setTimeout(()=>{
+    burgerPyonUntil=0;
+    const old=byId("main").querySelector('.mascot .burger-motion[data-motion="pyon"]');
+    const counting=state.presetRun?state.presetRun.paused==null:state.stopwatch?.since!=null;
+    if(old)old.outerHTML=burgerMotionMarkup(burgerMotion(counting));
+  },burgerPyonMs);
+}
+// しか（3D）：ふだんは立ってゆっくり左右を向き、時間を計っている間は足を組んで寝そべり、つつくとくるっと1回転する
+const deer3dKuruMs=1500;
+let deer3dKuruBlob=null,deer3dKuruLoading=false,deer3dKuruUrl="",deer3dKuruUntil=0,deer3dTimer=0;
+function loadDeer3dKuru(){
+  if(deer3dKuruBlob||deer3dKuruLoading)return;
+  deer3dKuruLoading=true;
+  fetch("assets/deer3d/kuru.webp?v=1").then(r=>r.ok?r.blob():Promise.reject()).then(blob=>{deer3dKuruBlob=blob;}).catch(()=>{deer3dKuruLoading=false;});
+}
+function deer3dMotionMarkup(mode,extra=""){
+  const src=mode==="kuru"?deer3dKuruUrl:"assets/deer3d/"+mode+".webp?v=1";
+  return '<img class="deer3d-motion'+extra+'" src="'+src+'" decoding="async" alt="" aria-hidden="true" data-motion="'+mode+'">';
+}
+// 体の絵の上に、同じ形から始まる動く絵を重ねる。読みこむまでと「動きを減らす」の端末では、体の絵だけ見える
+function deer3dSprite(alt,mode){
+  loadDeer3dKuru();
+  const goro=mode==="goro";
+  return `<span class="mikke-sprite deer3d-sprite${goro?" deer3d-goro":""}"><img class="mikke-body" src="assets/deer3d/${goro?"goro":"tatsu"}.png?v=1" alt="${alt}" width="${goro?413:285}" height="${goro?355:417}">${deer3dMotionMarkup(mode)}</span>`;
+}
+const deer3dMotion=counting=>Date.now()<deer3dKuruUntil?"kuru":counting?"goro":"idle";
+function deer3dKuru(){
+  // 回っている途中のタップでは、始めからやり直さない
+  if(selectedCharacter()!=="deer3d"||!deer3dKuruBlob||deerStill||Date.now()<deer3dKuruUntil)return;
+  if(deer3dKuruUrl)URL.revokeObjectURL(deer3dKuruUrl);
+  deer3dKuruUrl=URL.createObjectURL(deer3dKuruBlob);  // 毎回あたらしい住所にして、始めのコマから動かす
+  deer3dKuruUntil=Date.now()+deer3dKuruMs;
+  const show=mode=>{const node=byId("main").querySelector(".mascot .deer3d-sprite");if(node){node.outerHTML=deer3dSprite(node.querySelector(".mikke-body").alt,mode);placeBubble();}};
+  show("kuru");
+  clearTimeout(deer3dTimer);
+  deer3dTimer=setTimeout(()=>{
+    deer3dKuruUntil=0;
+    const counting=state.presetRun?state.presetRun.paused==null:state.stopwatch?.since!=null;
+    if(byId("main").querySelector('.mascot .deer3d-motion[data-motion="kuru"]'))show(deer3dMotion(counting));
+  },deer3dKuruMs);
 }
 const deerMotionDurations=Object.freeze({"idle":3000,"roll":10000,"dance":10000,"wave":10000});
 let deerMotion="",deerMotionTimer=0,deerMotionRevision=0;
@@ -2027,7 +2103,7 @@ function renderHome() {
   const accent = roomAccent();
   const tableAsset = accent === "original" ? undefined : "assets/room-table-" + accent + ".png";
   const counting = state.presetRun ? state.presetRun.paused==null : state.stopwatch?.since!=null;
-  const motion = selectedCharacter()==="deer"&&!decorating ? (deerMotion || (counting?"roll":"idle")) : "";
+  const motion = selectedCharacter()==="deer"&&!decorating ? (deerMotion || (counting?"roll":"idle")) : selectedCharacter()==="burger"&&!decorating ? burgerMotion(counting) : selectedCharacter()==="deer3d"&&!decorating ? deer3dMotion(counting) : "";
   return `<section class="room${decorating ? " is-arranging" : ""}" id="room" data-theme="${theme}" data-accent="${accent}" data-light="${roomLight(Date.now())}">
     <div class="scene-title">${icon("ribbon")}<h1>${escape(roomName())}</h1><p>きょうも、いっしょに。</p></div>
     <div class="bubble" id="greeting">${message}</div>
@@ -2120,7 +2196,7 @@ function renderTimer() {
       : resting ? `<div class="session-next">${icon("timer")}<span>このあと集中</span><small>${run.preset.work}分</small></div>` : "";
     return `<section class="card session-view" aria-labelledby="session-title">
       <header class="session-heading"><p class="session-status">${icon(resting ? "moon" : "timer")}${status} · ${timeKinds[timeKind((watch || run).timeKind)]}</p><h1 id="session-title">${title}</h1></header>
-      <div class="session-clock">${dial("dial", "timer-value", label)}${running&&selectedCharacter()==="deer"?deerMotionMarkup("roll","鹿の子",true):""}</div>
+      <div class="session-clock">${dial("dial", "timer-value", label)}${running&&selectedCharacter()==="deer"?deerMotionMarkup("roll","鹿の子",true):running&&selectedCharacter()==="burger"?burgerMotionMarkup("kangae"," burger-timer"):running&&selectedCharacter()==="deer3d"?deer3dMotionMarkup("goro"," deer3d-timer"):""}</div>
       <div class="session-footer"><div class="actions">${controls}</div>${reached ? '<small id="focus-bonus" class="hint"></small>' : ""}${next}${resting ? "" : timerBgmStrip()}</div>
     </section>`;
   }
@@ -4401,7 +4477,7 @@ function nameSettings(step = "settings") {
         ${button("reset-room-size", "両方とも100%に戻す", "plain")}
       </fieldset>
       ${characterFields(draft)}
-      ${state.settings.daikonUnlocked && state.settings.deerUnlocked && state.settings.mocchanUnlocked && jukenUnlocked() && state.settings.valentineUnlocked && state.settings.easterUnlocked && (!globalThis.usaponOwn || state.settings.ohagiPhone) ? "" : '<details class="routine-option"><summary>ひみつの合言葉</summary><label>合言葉<input name="character-code" maxlength="24" autocomplete="off" spellcheck="false"></label></details>'}
+      ${state.settings.daikonUnlocked && state.settings.deerUnlocked && state.settings.mocchanUnlocked && state.settings.burgerUnlocked && jukenUnlocked() && state.settings.valentineUnlocked && state.settings.easterUnlocked && (!globalThis.usaponOwn || state.settings.ohagiPhone) ? "" : '<details class="routine-option"><summary>ひみつの合言葉</summary><label>合言葉<input name="character-code" maxlength="24" autocomplete="off" spellcheck="false"></label></details>'}
       ${jukenUnlocked() ? `<label class="inline-check"><input type="checkbox" name="juken-mode" ${jukenVal ? "checked" : ""}>受験生モード（朝の40分とワークの予定）</label>` : ""}
       ${watchFields(draft)}
       ${editRoom.mascotPlace ? button("reset-mascot-place", `${escape(mascotName())}の場所と大きさをもとに戻す`, "plain") : ""}
@@ -4995,9 +5071,10 @@ document.addEventListener("submit", async event => {
     const code = data.get("character-code")?.normalize("NFKC").replace(/\s/g, "");
     const deerCode = code === "しかせんべい" || code === "シカセンベイ";
     const mocchanCode = code === "もっちゃん";
+    const burgerCode = isBurgerCode(code);
     // 合言葉「じゅけん」は、受験生モードを選ぶチェックを出すだけ（オンにするかは本人が選ぶ）
     const jukenNew = step === "settings" && isJukenCode(code) && !jukenUnlocked();
-    if (code && !deerCode && !mocchanCode && !isJukenCode(code) && !isOwnCode(code) && !seasonOf(code) && code !== "ぽりぽり" && code !== "ポリポリ") {
+    if (code && !deerCode && !mocchanCode && !burgerCode && !isJukenCode(code) && !isOwnCode(code) && !seasonOf(code) && code !== "ぽりぽり" && code !== "ポリポリ") {
       const field = form.elements["character-code"];
       field.setCustomValidity("合言葉がちがうみたい。");
       field.reportValidity();
@@ -5044,6 +5121,9 @@ document.addEventListener("submit", async event => {
       } else if (mocchanCode) {
         state.settings.mocchanUnlocked = true;
         meetMain("mocchan");
+      } else if (burgerCode) {
+        state.settings.burgerUnlocked = true;
+        meetMain("burger");
       } else if (code && !isJukenCode(code) && !isOwnCode(code) && !seasonOf(code)) {
         state.settings.daikonUnlocked = true;
         meetMain("daikon");
@@ -5074,6 +5154,7 @@ document.addEventListener("submit", async event => {
       showReward();
       if (deerCode) byId("announcer").textContent = "しかが遊びにきました。";
       if (mocchanCode) byId("announcer").textContent = "もっちゃんが遊びにきました。";
+      if (burgerCode) byId("announcer").textContent = "ハンバーガーうさぎが遊びにきました。";
       if (jukenNew) {
         nameSettings("settings");
         byId("editor").querySelector('[name="juken-mode"]')?.focus();
@@ -5405,7 +5486,7 @@ document.addEventListener("contextmenu", event=>{
 });
 document.addEventListener("load", event=>{
   const node=event.target;
-  if(node?.classList?.contains("deer-motion-frame")&&node.naturalWidth>0)node.dataset.ready="true";
+  if((node?.classList?.contains("deer-motion-frame")||node?.classList?.contains("burger-motion")||node?.classList?.contains("deer3d-motion"))&&node.naturalWidth>0)node.dataset.ready="true";
 },true);
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden&&deerMotion){clearTimeout(deerMotionTimer);deerMotion="";if(page==="home")render();}
