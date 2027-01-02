@@ -1,5 +1,8 @@
 "use strict";
 
+// 保存先を分けられないときは、元のルームの記録を読み書きせず起動を止める。
+if (!window.gakushuHokan) throw new Error("学習アプリの保存先を準備できませんでした");
+
 const paths = {
   music: '<path d="M9 17V6l10-2v11M9 9l10-2"/><ellipse cx="6" cy="17" rx="3" ry="2"/><ellipse cx="16" cy="15" rx="3" ry="2"/>',
   back: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>',
